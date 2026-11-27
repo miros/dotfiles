@@ -19,14 +19,16 @@
     "indicators": "status"
   },
   "session": {
-    "sidebar": "auto",
+    "sidebar": "hide",
     "scrollbar": false,
-    "thinking": "show"
+    "thinking": "show",
+    "grouping": "auto",
+    "verbosity": "medium"
   },
   "attention": {
     "notifications": true,
     "sound": true,
-    "volume": 0.7999999999999999,
+    "volume": 0.8999999999999999,
     "sounds": {
       "default": "/System/Library/Sounds/Hero.aiff",
       "question": "/System/Library/Sounds/Hero.aiff",
