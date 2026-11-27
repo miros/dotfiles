@@ -55,5 +55,15 @@ if ! asdf plugin list 2>/dev/null | grep -qx nodejs; then
 fi
 (cd "$HOME" && asdf install)
 
+# upload-to-telegram
+TELEGRAM_CONFIG_DIR="$HOME/.config/upload-to-telegram"
+if [[ ! -f "$TELEGRAM_CONFIG_DIR/config.toml" ]]; then
+  mkdir -p "$TELEGRAM_CONFIG_DIR"
+  chmod 700 "$TELEGRAM_CONFIG_DIR"
+  printf 'api_id = 1234567\napi_hash = "your_api_hash_here"\n' > "$TELEGRAM_CONFIG_DIR/config.toml"
+  chmod 600 "$TELEGRAM_CONFIG_DIR/config.toml"
+  echo "created   $TELEGRAM_CONFIG_DIR/config.toml"
+fi
+
 # projects
 mkdir -p "$HOME/pjs"

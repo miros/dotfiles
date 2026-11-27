@@ -1,0 +1,80 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["telethon>=1.36"]
+# ///
+"""Upload files to Telegram Saved Messages."""
+
+import argparse
+import sys
+import tomllib
+from pathlib import Path
+
+from telethon.sync import TelegramClient
+
+CONFIG_DIR = Path.home() / ".config" / "upload-to-telegram"
+CONFIG_FILE = CONFIG_DIR / "config.toml"
+SESSION_FILE = CONFIG_DIR / "me.session"
+PLACEHOLDER_API_HASH = "your_api_hash_here"
+
+
+def fail(message: str) -> None:
+    print(f"upload-to-telegram: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def load_config() -> tuple[int, str]:
+    if not CONFIG_FILE.exists():
+        fail(f"config not found: {CONFIG_FILE}")
+    config = tomllib.loads(CONFIG_FILE.read_text())
+    api_id = config.get("api_id")
+    api_hash = config.get("api_hash")
+    if not isinstance(api_id, int) or not api_hash or api_hash == PLACEHOLDER_API_HASH:
+        fail(f"set api_id and api_hash in {CONFIG_FILE}")
+    return api_id, api_hash
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Upload files to Telegram Saved Messages.")
+    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("-c", "--caption", default="")
+    return parser.parse_args()
+
+
+def check_files(files: list[Path]) -> None:
+    missing = [str(f) for f in files if not f.is_file()]
+    if missing:
+        fail(f"not a file: {', '.join(missing)}")
+
+
+def show_progress(name: str):
+    def callback(sent: int, total: int) -> None:
+        percent = sent * 100 // total if total else 100
+        print(f"\r{name}: {percent}%", end="", file=sys.stderr, flush=True)
+
+    return callback
+
+
+def upload(client: TelegramClient, file: Path, caption: str) -> None:
+    client.send_file(
+        "me",
+        file,
+        caption=caption,
+        force_document=True,
+        progress_callback=show_progress(file.name),
+    )
+    print(file=sys.stderr)
+
+
+def main() -> None:
+    args = parse_args()
+    check_files(args.files)
+    api_id, api_hash = load_config()
+    with TelegramClient(str(SESSION_FILE), api_id, api_hash) as client:
+        for file in args.files:
+            upload(client, file, args.caption)
+    SESSION_FILE.chmod(0o600)
+
+
+if __name__ == "__main__":
+    main()
