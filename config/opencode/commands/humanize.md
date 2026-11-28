@@ -9,4 +9,4 @@ Give estimate for the size of the change in lines of code (LOC) and the number o
 Keep the response concise and dense.
 Keep the plan under 400 words unless distinct test cases require more space.
 
-Follow the [Engineering Writing](../AGENTS.md#engineering-writing) rules when rewriting the plan.
+Follow the Engineering Writing rules from AGENTS.md when rewriting the plan.
