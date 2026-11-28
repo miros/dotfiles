@@ -60,7 +60,7 @@ TELEGRAM_CONFIG_DIR="$HOME/.config/upload-to-telegram"
 if [[ ! -f "$TELEGRAM_CONFIG_DIR/config.toml" ]]; then
   mkdir -p "$TELEGRAM_CONFIG_DIR"
   chmod 700 "$TELEGRAM_CONFIG_DIR"
-  printf 'api_id = 1234567\napi_hash = "your_api_hash_here"\n' > "$TELEGRAM_CONFIG_DIR/config.toml"
+  printf 'bot_token = "your_bot_token_here"\nchat_id = 0\n' > "$TELEGRAM_CONFIG_DIR/config.toml"
   chmod 600 "$TELEGRAM_CONFIG_DIR/config.toml"
   echo "created   $TELEGRAM_CONFIG_DIR/config.toml"
 fi

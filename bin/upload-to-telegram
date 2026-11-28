@@ -1,41 +1,50 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["telethon>=1.36"]
+# dependencies = ["httpx>=0.28"]
 # ///
-"""Upload files to Telegram Saved Messages."""
+"""Upload files to a Telegram bot chat."""
 
 import argparse
+import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import NoReturn
 
-from telethon.sync import TelegramClient
+import httpx
 
-CONFIG_DIR = Path.home() / ".config" / "upload-to-telegram"
-CONFIG_FILE = CONFIG_DIR / "config.toml"
-SESSION_FILE = CONFIG_DIR / "me.session"
-PLACEHOLDER_API_HASH = "your_api_hash_here"
+CONFIG_FILE = Path.home() / ".config" / "upload-to-telegram" / "config.toml"
+MAX_FILE_SIZE = 50 * 1024 * 1024
+MAX_CAPTION_LENGTH = 1024
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     print(f"upload-to-telegram: {message}", file=sys.stderr)
     sys.exit(1)
 
 
-def load_config() -> tuple[int, str]:
-    if not CONFIG_FILE.exists():
+def load_config() -> tuple[str, int]:
+    try:
+        config = tomllib.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
         fail(f"config not found: {CONFIG_FILE}")
-    config = tomllib.loads(CONFIG_FILE.read_text())
-    api_id = config.get("api_id")
-    api_hash = config.get("api_hash")
-    if not isinstance(api_id, int) or not api_hash or api_hash == PLACEHOLDER_API_HASH:
-        fail(f"set api_id and api_hash in {CONFIG_FILE}")
-    return api_id, api_hash
+    except OSError as error:
+        fail(f"cannot read {CONFIG_FILE}: {error.strerror}")
+    except ValueError:
+        fail(f"invalid TOML in {CONFIG_FILE}")
+
+    bot_token = config.get("bot_token")
+    chat_id = config.get("chat_id")
+    if not isinstance(bot_token, str) or not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", bot_token):
+        fail(f"set a valid bot_token in {CONFIG_FILE}")
+    if type(chat_id) is not int or chat_id == 0:
+        fail(f"set a numeric chat_id in {CONFIG_FILE}")
+    return bot_token, chat_id
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Upload files to Telegram Saved Messages.")
+    parser = argparse.ArgumentParser(description="Upload files to a Telegram bot chat.")
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("-c", "--caption", default="")
     return parser.parse_args()
@@ -45,35 +54,49 @@ def check_files(files: list[Path]) -> None:
     missing = [str(f) for f in files if not f.is_file()]
     if missing:
         fail(f"not a file: {', '.join(missing)}")
+    for file in files:
+        try:
+            size = file.stat().st_size
+        except OSError as error:
+            fail(f"cannot check {file}: {error.strerror}")
+        if size > MAX_FILE_SIZE:
+            fail(f"{file} exceeds Telegram's 50 MB file limit")
 
 
-def show_progress(name: str):
-    def callback(sent: int, total: int) -> None:
-        percent = sent * 100 // total if total else 100
-        print(f"\r{name}: {percent}%", end="", file=sys.stderr, flush=True)
+def upload(client: httpx.Client, bot_token: str, chat_id: int, file: Path, caption: str) -> None:
+    try:
+        with file.open("rb") as document:
+            response = client.post(
+                f"https://api.telegram.org/bot{bot_token}/sendDocument",
+                data={"chat_id": chat_id, "caption": caption},
+                files={"document": (file.name, document)},
+            )
+    except OSError as error:
+        fail(f"cannot read {file}: {error.strerror}")
+    except httpx.RequestError as error:
+        fail(f"could not upload {file}: {type(error).__name__}")
 
-    return callback
-
-
-def upload(client: TelegramClient, file: Path, caption: str) -> None:
-    client.send_file(
-        "me",
-        file,
-        caption=caption,
-        force_document=True,
-        progress_callback=show_progress(file.name),
-    )
-    print(file=sys.stderr)
+    try:
+        result = response.json()
+    except ValueError:
+        result = None
+    if not isinstance(result, dict):
+        fail(f"unexpected Telegram response for {file} (HTTP {response.status_code})")
+    if not response.is_success or result.get("ok") is not True:
+        description = result.get("description") or f"HTTP {response.status_code}"
+        fail(f"Telegram rejected {file}: {str(description).replace(bot_token, '[redacted]')}")
+    print(f"Uploaded {file.name}", file=sys.stderr)
 
 
 def main() -> None:
     args = parse_args()
+    if len(args.caption) > MAX_CAPTION_LENGTH:
+        fail(f"caption exceeds Telegram's {MAX_CAPTION_LENGTH}-character limit")
     check_files(args.files)
-    api_id, api_hash = load_config()
-    with TelegramClient(str(SESSION_FILE), api_id, api_hash) as client:
+    bot_token, chat_id = load_config()
+    with httpx.Client(timeout=httpx.Timeout(120, connect=10)) as client:
         for file in args.files:
-            upload(client, file, args.caption)
-    SESSION_FILE.chmod(0o600)
+            upload(client, bot_token, chat_id, file, args.caption)
 
 
 if __name__ == "__main__":
