@@ -3,7 +3,6 @@ import { appendFile, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { promisify } from "node:util"
 import { HISTORY_FILE, historyHeader } from "./history"
-import { fenceFor, normalizeNewlines } from "./review"
 
 export const MARKER = "@oc"
 
@@ -22,6 +21,15 @@ const BLOCK_CLOSE: Record<string, string> = { "/*": "*/", "<!--": "-->" }
 const RUN_OPTIONS = { maxBuffer: 64 * 1024 * 1024 }
 
 const run = promisify(execFile)
+
+function normalizeNewlines(text: string) {
+  return text.replace(/\r\n?/g, "\n")
+}
+
+function fenceFor(code: string) {
+  const longest = Math.max(0, ...[...code.matchAll(/`+/g)].map((match) => match[0].length))
+  return "`".repeat(Math.max(3, longest + 1))
+}
 
 function parseMarkerLine(line: string) {
   const match = MARKER_LINE.exec(line)
@@ -179,7 +187,7 @@ export async function collectComments(directory: string, historyFile = HISTORY_F
     })
   }
   if (!history.length) return ""
-  await appendFile(historyFile, `${historyHeader()}${history.join("\n\n")}\n\nstatus: collected by /check-comments\n\n`)
+  await appendFile(historyFile, `${historyHeader()}${history.join("\n\n")}\n\nstatus: collected by /check-review-comments\n\n`)
   for (const edit of edits) await writeFile(edit.file, edit.content)
   return [PROMPT_HEADER, ...prompt].join("\n\n")
 }

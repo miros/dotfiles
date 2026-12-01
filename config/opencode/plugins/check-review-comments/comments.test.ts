@@ -89,7 +89,7 @@ describe("changedLines", () => {
 
 describe("collectComments", () => {
   test("moves only uncommitted markers from files into the prompt text and history", async () => {
-    const directory = mkdtempSync(path.join(tmpdir(), "check-comments-"))
+    const directory = mkdtempSync(path.join(tmpdir(), "check-review-comments-"))
     const git = (...args: string[]) => execFileSync("git", args, { cwd: directory })
     git("init", "-q")
     git("config", "user.email", "test@example.com")

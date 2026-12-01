@@ -19,12 +19,6 @@
     },
   },
   {
-    "context": "Editor",
-    "bindings": {
-      "cmd-alt-p": ["task::Spawn", { "task_name": "opencode review" }]
-    }
-  },
-  {
     "context": "Workspace",
     "unbind": {
       "cmd-w": "workspace::CloseActiveDock"

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "opencode-zed-reviewer",
+      "name": "opencode-check-review-comments",
       "devDependencies": {
         "@opencode/plugin": "2.4.3",
         "@opentui/core": "0.9.12",
