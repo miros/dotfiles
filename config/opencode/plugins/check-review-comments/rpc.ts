@@ -12,4 +12,5 @@ export const CheckReviewComments = Rpc.define({
   methods: {
     collect: { input: strings("directory"), output: strings("text"), errors: { failed: strings() } },
   },
+  events: {},
 })
