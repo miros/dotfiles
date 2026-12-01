@@ -63,6 +63,7 @@ export default Plugin.define({
             try {
               // The home screen has no session until the first message, so create one to receive reviews.
               const sessionID = route.type === "session" ? route.sessionID : (await context.client.session.create({
+                title: "Zed review",
                 location: { directory: (context.location ?? context.data.location.default()).directory },
               })).id
               await reviewer().start({ sessionID })
