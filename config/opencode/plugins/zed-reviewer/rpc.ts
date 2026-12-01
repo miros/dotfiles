@@ -18,6 +18,7 @@ export const ZedReviewer = Rpc.define({
     },
     ack: { input: strings("reviewID"), output: strings() },
     target: { input: strings(), output: strings("sessionID"), errors: { no_target: strings() } },
+    collect: { input: strings("directory"), output: strings("text"), errors: { failed: strings() } },
   },
   events: {
     review: { schema: strings("reviewID", "sessionID", "text") },

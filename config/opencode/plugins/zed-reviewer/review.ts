@@ -119,7 +119,7 @@ export function removeComment(content: string, split: SplitSelection, located: L
   return lines.join("\n")
 }
 
-function fenceFor(code: string) {
+export function fenceFor(code: string) {
   const longest = Math.max(0, ...[...code.matchAll(/`+/g)].map((match) => match[0].length))
   return "`".repeat(Math.max(3, longest + 1))
 }

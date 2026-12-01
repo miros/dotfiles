@@ -1,4 +1,5 @@
 import { Plugin } from "@opencode/plugin"
+import { collectComments } from "./comments"
 import { ZedReviewer } from "./rpc"
 
 const TARGET_KEY = "target-session"
@@ -48,6 +49,14 @@ export default Plugin.define({
         const { reviewID } = input as { reviewID: string }
         pendingAcks.get(reviewID)?.()
         return {}
+      },
+      collect: async (input, context) => {
+        const { directory } = input as { directory: string }
+        try {
+          return { text: await collectComments(directory) }
+        } catch (error) {
+          return context.error("failed", error instanceof Error ? error.message : String(error), {})
+        }
       },
     })
 

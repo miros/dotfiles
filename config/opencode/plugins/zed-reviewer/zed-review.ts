@@ -1,9 +1,6 @@
 import { appendFile, readFile, writeFile } from "node:fs/promises"
-import { homedir } from "node:os"
-import path from "node:path"
+import { HISTORY_FILE, historyHeader } from "./history"
 import { formatReview, locateSelection, normalizeNewlines, removeComment, splitSelection } from "./review"
-
-const HISTORY_FILE = path.join(homedir(), "zed-reviewer")
 
 type ReviewResult =
   | { status: "delivered"; sessionID: string }
@@ -54,7 +51,7 @@ const updated = removeComment(content, split, located)
 if (typeof updated !== "string") fail(updated.error)
 
 const text = formatReview(file, split, located)
-await appendFile(HISTORY_FILE, `## ${new Date().toLocaleString("sv-SE")}\n\n${text}\n\n`)
+await appendFile(HISTORY_FILE, `${historyHeader()}${text}\n\n`)
 
 const result = sendReview(text)
 if (result.status === "failed") {

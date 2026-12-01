@@ -33,17 +33,27 @@ export default Plugin.define({
       ),
     })
 
-    const stopReviews = reviewer().events.on("review", async (event) => {
-      const { reviewID, sessionID, text } = event.data as { reviewID: string; sessionID: string; text: string }
-      const route = context.ui.router.current()
-      if (route.type !== "session" || route.sessionID !== sessionID) return
+    const appendToPrompt = (text: string) => {
       const editor = findPrompt(context.renderer.root)
-      if (!editor) return
+      if (!editor) return false
       const separator = editor.plainText.trim() ? "\n\n" : ""
       editor.clearSelection()
       editor.gotoBufferEnd()
       editor.insertText(`${separator}${text}`)
       editor.focus()
+      return true
+    }
+
+    const showError = (error: unknown) => {
+      const message = (error as { message?: string } | undefined)?.message ?? String(error)
+      context.ui.toast.show({ title: "Zed reviewer", message, variant: "error" })
+    }
+
+    const stopReviews = reviewer().events.on("review", async (event) => {
+      const { reviewID, sessionID, text } = event.data as { reviewID: string; sessionID: string; text: string }
+      const route = context.ui.router.current()
+      if (route.type !== "session" || route.sessionID !== sessionID) return
+      if (!appendToPrompt(text)) return
       await reviewer().ack({ reviewID }, { location: event.location })
     })
 
@@ -70,8 +80,32 @@ export default Plugin.define({
               if (route.type === "home") context.ui.router.navigate({ type: "session", sessionID })
               context.ui.toast.show({ title: "Zed reviewer", message: "Zed reviews go to this session", variant: "success" })
             } catch (error) {
-              const message = (error as { message?: string } | undefined)?.message ?? String(error)
-              context.ui.toast.show({ title: "Zed reviewer", message, variant: "error" })
+              showError(error)
+            }
+          },
+        },
+        {
+          id: "local.zed-reviewer.check-comments",
+          title: "Move @oc code comments into the prompt",
+          group: "Zed reviewer",
+          palette: true,
+          slash: { name: "check-comments" },
+          enabled: () => context.ui.router.current().type !== "plugin",
+          async run() {
+            const route = context.ui.router.current()
+            if (route.type === "plugin") return
+            const session = route.type === "session" ? context.data.session.get(route.sessionID) : undefined
+            const root = session?.location.directory ?? (context.location ?? context.data.location.default()).directory
+            const directory = session?.subpath ? `${root}/${session.subpath}` : root
+            try {
+              const { text } = (await reviewer().collect({ directory })) as { text: string }
+              if (!text) {
+                context.ui.toast.show({ title: "Zed reviewer", message: "No uncommitted @oc comments found", variant: "info" })
+              } else if (!appendToPrompt(text)) {
+                context.ui.toast.show({ title: "Zed reviewer", message: "No prompt found; comments are saved in ~/zed-reviewer", variant: "warning" })
+              }
+            } catch (error) {
+              showError(error)
             }
           },
         },
