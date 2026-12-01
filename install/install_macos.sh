@@ -49,6 +49,10 @@ vim +PlugInstall +qall
 # opencode
 bun "$DOTFILES/install/opencode.ts"
 
+# zed
+link config/zed/tasks.json "$HOME/.config/zed/tasks.json"
+link config/zed/keymap.json "$HOME/.config/zed/keymap.json"
+
 # asdf
 if ! asdf plugin list 2>/dev/null | grep -qx nodejs; then
   asdf plugin add nodejs https://github.com/asdf-vm/asdf-nodejs.git

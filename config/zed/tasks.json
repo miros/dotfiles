@@ -1,0 +1,10 @@
+[
+  {
+    "label": "opencode review",
+    "command": "bun ~/.config/opencode/plugins/zed-reviewer/zed-review.ts",
+    "save": "current",
+    "reveal": "never",
+    "hide": "on_success",
+    "allow_concurrent_runs": true
+  }
+]
