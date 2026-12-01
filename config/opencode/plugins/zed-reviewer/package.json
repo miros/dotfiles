@@ -1,0 +1,17 @@
+{
+  "name": "opencode-zed-reviewer",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./tui": "./tui.ts",
+    "./rpc": "./rpc.ts"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.3",
+    "@opentui/core": "0.9.12",
+    "solid-js": "1.9.16"
+  }
+}
