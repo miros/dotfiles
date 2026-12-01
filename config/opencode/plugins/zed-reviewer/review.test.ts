@@ -20,10 +20,14 @@ describe("splitSelection", () => {
     expect(splitSelection("x\n<!-- fix the heading -->")?.comment).toBe("fix the heading")
   })
 
-  test("fails when the selection ends without a comment", () => {
-    expect(splitSelection("// note\nlet a = 1")).toBeUndefined()
-    expect(splitSelection("x\n#[derive(Debug)]")).toBeUndefined()
-    expect(splitSelection("x\n//   ")).toBeUndefined()
+  test("treats a selection without a trailing comment as code", () => {
+    expect(splitSelection("// note\nlet a = 1\n")).toMatchObject({ code: "// note\nlet a = 1", comment: "" })
+    expect(splitSelection("x\n#[derive(Debug)]")).toMatchObject({ code: "x\n#[derive(Debug)]", comment: "" })
+    expect(splitSelection("x\n//   ")).toMatchObject({ code: "x\n//   ", comment: "" })
+  })
+
+  test("fails on a blank selection", () => {
+    expect(splitSelection(" \n")).toBeUndefined()
   })
 })
 
@@ -43,6 +47,11 @@ describe("removeComment", () => {
     const located = locateSelection(file, "/* why? */", 2)!
     expect(removeComment(file, split, located)).toEqual({ error: "The review comment shares a line with code" })
   })
+
+  test("keeps the file unchanged when the selection has no comment", () => {
+    const split = splitSelection("other()")!
+    expect(removeComment(content, split, locateSelection(content, "other()", 3)!)).toBe(content)
+  })
 })
 
 describe("formatReview", () => {
@@ -57,5 +66,11 @@ describe("formatReview", () => {
     const content = "a\n// look at this file\n"
     const text = formatReview("/repo/a.ts", splitSelection("// look at this file")!, locateSelection(content, "// look at this file", 2)!)
     expect(text).toBe("/repo/a.ts:2\nlook at this file")
+  })
+
+  test("formats a selection without a comment as a code block only", () => {
+    const content = "a\nb()\nc()\n"
+    const text = formatReview("/repo/a.ts", splitSelection("b()\nc()\n")!, locateSelection(content, "b()\nc()\n", 3)!)
+    expect(text).toBe("/repo/a.ts:2-3\n```ts\nb()\nc()\n```")
   })
 })

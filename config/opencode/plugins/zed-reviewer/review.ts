@@ -56,7 +56,7 @@ function trimBlankEdges(lines: string[]) {
   return lines
 }
 
-/** Splits a selection into code and the comment lines at its end. */
+/** Splits a selection into code and the comment lines at its end. Without such comment lines, the whole selection is code. */
 export function splitSelection(selected: string): SplitSelection | undefined {
   const lines = normalizeNewlines(selected).split("\n")
   let commentEnd = lines.length - 1
@@ -78,9 +78,8 @@ export function splitSelection(selected: string): SplitSelection | undefined {
     index = block.index - 1
   }
 
-  const commentStart = index + 1
   const comment = trimBlankEdges(commentParts.flat().map((line) => line.trimEnd())).join("\n")
-  if (!comment) return
+  const commentStart = comment ? index + 1 : commentEnd + 1
   const code = trimBlankEdges(lines.slice(0, commentStart)).join("\n")
   return { lines, commentStart, commentEnd, code, comment }
 }
@@ -106,6 +105,7 @@ export function locateSelection(content: string, selected: string, cursorRow: nu
 
 /** Removes the review comment lines from the file content, or explains why it cannot. */
 export function removeComment(content: string, split: SplitSelection, located: Located): string | { error: string } {
+  if (!split.comment) return content
   const lines = content.split("\n")
   const first = located.startLine + split.commentStart
   const last = located.startLine + split.commentEnd
@@ -138,5 +138,6 @@ export function formatReview(file: string, split: SplitSelection, located: Locat
   const start = located.startLine + split.lines.findIndex((line) => line.trim()) + 1
   const end = start + split.code.split("\n").length - 1
   const fence = fenceFor(split.code)
-  return `${file}:${lineRange(start, end)}\n${fence}${language}\n${split.code}\n${fence}\n${split.comment}`
+  const comment = split.comment ? `\n${split.comment}` : ""
+  return `${file}:${lineRange(start, end)}\n${fence}${language}\n${split.code}\n${fence}${comment}`
 }

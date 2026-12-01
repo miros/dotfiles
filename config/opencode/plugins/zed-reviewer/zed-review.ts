@@ -40,11 +40,9 @@ function sendReview(text: string): ReviewResult {
 const selected = process.env.ZED_SELECTED_TEXT
 const file = process.env.ZED_FILE
 const row = Number(process.env.ZED_ROW)
-if (!selected?.trim()) fail("Select code with a review comment at the end")
+const split = selected ? splitSelection(selected) : undefined
+if (!selected || !split) fail("Select code to review")
 if (!file || !Number.isInteger(row)) fail("Zed did not pass the file and cursor row")
-
-const split = splitSelection(selected)
-if (!split) fail("The selection must end with a comment")
 
 const original = await readFile(file, "utf8")
 const eol = original.includes("\r\n") ? "\r\n" : "\n"
@@ -64,9 +62,11 @@ if (result.status === "failed") {
   fail(result.message)
 }
 
-if ((await readFile(file, "utf8")) !== original) {
-  await appendFile(HISTORY_FILE, `status: delivered to ${result.sessionID}, comment kept: file changed\n\n`)
-  fail("The file changed while sending; the review comment was kept")
+if (split.comment) {
+  if ((await readFile(file, "utf8")) !== original) {
+    await appendFile(HISTORY_FILE, `status: delivered to ${result.sessionID}, comment kept: file changed\n\n`)
+    fail("The file changed while sending; the review comment was kept")
+  }
+  await writeFile(file, eol === "\n" ? updated : updated.replaceAll("\n", eol))
 }
-await writeFile(file, eol === "\n" ? updated : updated.replaceAll("\n", eol))
 await appendFile(HISTORY_FILE, `status: delivered to ${result.sessionID}\n\n`)
