@@ -3,7 +3,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./tui": "./tui.ts",
+    "./tui": "./tui.tsx",
     "./rpc": "./rpc.ts"
   },
   "scripts": {
@@ -12,6 +12,7 @@
   "devDependencies": {
     "@opencode/plugin": "2.4.3",
     "@opentui/core": "0.9.12",
+    "@opentui/solid": "0.9.12",
     "solid-js": "1.9.16"
   }
 }

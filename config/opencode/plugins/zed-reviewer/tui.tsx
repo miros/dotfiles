@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { EditBufferRenderable, Renderable } from "@opentui/core"
+import { createSignal, Show } from "solid-js"
 import { ZedReviewer } from "./rpc"
 
 function findPrompt(renderable: Renderable): EditBufferRenderable | undefined {
@@ -16,6 +17,21 @@ export default Plugin.define({
   id: "local.zed-reviewer.tui",
   setup(context) {
     const reviewer = () => context.client.rpc(ZedReviewer)
+
+    const [target, setTarget] = createSignal<string>()
+    // A missing target only hides the marker.
+    reviewer().target({}).then((output) => setTarget((output as { sessionID: string }).sessionID), () => {})
+    const stopTarget = reviewer().events.on("target", (event) => {
+      setTarget(event.data.sessionID as string)
+    })
+    const stopMarker = context.ui.slot({
+      append: "prompt.footer.status",
+      render: (input) => (
+        <Show when={input.sessionID && input.sessionID === target()}>
+          <text fg={context.theme.text.muted}>◆Z</text>
+        </Show>
+      ),
+    })
 
     const stopReviews = reviewer().events.on("review", async (event) => {
       const { reviewID, sessionID, text } = event.data as { reviewID: string; sessionID: string; text: string }
@@ -40,15 +56,20 @@ export default Plugin.define({
           group: "Zed reviewer",
           palette: true,
           slash: { name: "start-zed-review" },
-          enabled: () => context.ui.router.current().type === "session",
+          enabled: () => context.ui.router.current().type !== "plugin",
           async run() {
             const route = context.ui.router.current()
-            if (route.type !== "session") return
+            if (route.type === "plugin") return
             try {
-              await reviewer().start({ sessionID: route.sessionID })
+              // The home screen has no session until the first message, so create one to receive reviews.
+              const sessionID = route.type === "session" ? route.sessionID : (await context.client.session.create({
+                location: { directory: (context.location ?? context.data.location.default()).directory },
+              })).id
+              await reviewer().start({ sessionID })
+              if (route.type === "home") context.ui.router.navigate({ type: "session", sessionID })
               context.ui.toast.show({ title: "Zed reviewer", message: "Zed reviews go to this session", variant: "success" })
             } catch (error) {
-              const message = error instanceof Error ? error.message : String(error)
+              const message = (error as { message?: string } | undefined)?.message ?? String(error)
               context.ui.toast.show({ title: "Zed reviewer", message, variant: "error" })
             }
           },
@@ -56,6 +77,10 @@ export default Plugin.define({
       ],
     }))
 
-    return stopReviews
+    return () => {
+      stopReviews()
+      stopTarget()
+      stopMarker()
+    }
   },
 })
