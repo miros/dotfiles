@@ -53,6 +53,9 @@ bun "$DOTFILES/install/opencode.ts"
 link config/zed/tasks.json "$HOME/.config/zed/tasks.json"
 link config/zed/keymap.json "$HOME/.config/zed/keymap.json"
 
+# ghostty
+link config/ghostty/config.ghostty "$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty"
+
 # asdf
 if ! asdf plugin list 2>/dev/null | grep -qx nodejs; then
   asdf plugin add nodejs https://github.com/asdf-vm/asdf-nodejs.git
