@@ -4,7 +4,9 @@
     "name": "monokai"
   },
   "keybinds": {
-    "model.cycle_favorite": "ctrl+m"
+    "model.cycle_favorite": "ctrl+m",
+    "session.message.user.previous": "alt+[",
+    "session.message.user.next": "alt+]"
   },
   "diffs": {
     "wrap": "word",
