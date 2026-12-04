@@ -1,10 +1,17 @@
 ---
-description: Find code to remove or replace in the current changes
+description: Find code to remove or replace in the target code
 ---
 
-Simplify the uncommitted changes. When there are none, use the last commit. When the context below names another target, use that target.
+Pick the target in this order:
 
-Read the diff, the code it calls, and the code that calls it.
+1. When the arguments below are not empty, simplify what they describe.
+2. Otherwise, when there are uncommitted changes, simplify them.
+3. Otherwise, simplify all commits made in this session.
+4. When none of these apply, ask what to simplify.
+
+State the chosen target in one line before the findings.
+
+Read the target code, the code it calls, and the code that calls it.
 
 Check each piece of new code, including tests, against this order. Take the first option that works:
 
