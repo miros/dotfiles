@@ -1,0 +1,50 @@
+#!/bin/sh
+# Run terminal-browser from an agent shell that has no TTY (opencode, etc.).
+# Finds the Ghostty pane TTY by matching GHOSTTY_SURFACE_ID, then:
+#   open/new-tab — run with stdin on that TTY so the split opens next to the user.
+#   action       — add --browser <key> for the browser opened from that TTY.
+#   ls           — list browsers in every tab.
+
+if tty -s || [ -z "$GHOSTTY_SURFACE_ID" ]; then
+  exec terminal-browser "$@"
+fi
+
+pane_tty=$(ps -axwwE -o tty=,command= |
+  awk -v id="GHOSTTY_SURFACE_ID=$GHOSTTY_SURFACE_ID" '
+    $1 != "??" && $1 != "?" {
+      for (i = 2; i <= NF; i++) if ($i == id) { print "/dev/" $1; exit }
+    }')
+
+if [ -z "$pane_tty" ] || [ ! -r "$pane_tty" ]; then
+  exec terminal-browser "$@"
+fi
+
+case "$1" in
+  open | new-tab)
+    exec terminal-browser "$@" < "$pane_tty"
+    ;;
+  ls)
+    shift
+    case " $* " in
+      *" --all "*) exec terminal-browser ls "$@" ;;
+      *) exec terminal-browser ls --all "$@" ;;
+    esac
+    ;;
+  action)
+    shift
+    for arg in "$@"; do
+      [ "$arg" = "--" ] && break
+      case "$arg" in
+        --browser | --browser=* | --target | --target=*) exec terminal-browser action "$@" ;;
+      esac
+    done
+    key=$(terminal-browser ls --all --json |
+      jq -r --arg tty "$pane_tty" '[.browsers[] | select(.parentTty == $tty)] | last | .key // empty' 2>/dev/null)
+    if [ -n "$key" ]; then
+      exec terminal-browser action --browser "$key" "$@"
+    fi
+    exec terminal-browser action "$@"
+    ;;
+esac
+
+exec terminal-browser "$@"
