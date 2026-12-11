@@ -11,6 +11,11 @@
 - Refactoring and code improvement is an ongoing work. "Out of scope of this ticket" in most cases is not a reasonable suggestion.
 - When asked to create a ticket do not perform "ticket theater", we need reader to understand the problem.
 - When discussing engineering problems with user pay attention to code names, such as function, field or variable names, that the text uses without saying what they are. The user then has to stop reading, switch to the diff/code and search for them.
+- Format file references in replies as Zed links.
+  - Use the workspace-relative path in the link text. Use `zed://file` followed by the absolute path and `:line` in the URL, as in [doc/acl.txt:7](zed://file/Users/me/project/doc/acl.txt:7).
+  - Append `:column` to the URL when specifying a column.
+  - For a range, show the range in the link text and use the start line in the URL, as in [doc/acl.txt:7-10](zed://file/Users/me/project/doc/acl.txt:7).
+  - Do not put Zed links inside code blocks or backticks.
 
 # Rules for working with code
 
