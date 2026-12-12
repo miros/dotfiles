@@ -151,3 +151,7 @@ git-cd() {
 eval "$(zoxide init zsh --cmd cd)"
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+
+
+# Added by Antigravity CLI installer
+export PATH="/Users/miros/.local/bin:$PATH"
