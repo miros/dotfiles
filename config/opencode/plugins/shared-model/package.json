@@ -1,0 +1,14 @@
+{
+  "name": "opencode-shared-model",
+  "type": "module",
+  "exports": {
+    "./tui": "./tui.ts"
+  },
+  "scripts": {
+    "test": "bun test tui.test.ts"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.5.1",
+    "solid-js": "1.9.16"
+  }
+}

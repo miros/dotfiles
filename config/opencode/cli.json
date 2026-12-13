@@ -4,6 +4,7 @@
     "name": "monokai"
   },
   "keybinds": {
+    "agent.cycle": false,
     "model.cycle_favorite": "ctrl+m",
     "session.message.user.previous": "alt+[",
     "session.message.user.next": "alt+]"
