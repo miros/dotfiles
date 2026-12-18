@@ -22,6 +22,7 @@
     "indicators": "status"
   },
   "session": {
+    "image_preview": true,
     "sidebar": "hide",
     "scrollbar": false,
     "thinking": "show",

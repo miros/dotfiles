@@ -61,6 +61,7 @@ alias k='kubectl'
 alias p="pnpm"
 
 alias cat='bat --paging=never'
+alias cati='chafa -f kitty'
 alias ls='eza --group-directories-first'
 
 alias be='bundle exec'
