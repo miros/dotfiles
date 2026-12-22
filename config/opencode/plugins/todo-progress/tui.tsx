@@ -1,5 +1,20 @@
+import { mkdirSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { dirname, join } from "node:path"
 import { Plugin } from "@opencode/plugin/tui"
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
+
+const TODO_SIDEBAR_STORE_FILE = "plugin.opencode.sidebar.todo.view.json"
+
+export function todoSidebarStatePath(channel = "latest", stateHome = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state")) {
+  return join(stateHome, "opencode", channel, "tui", TODO_SIDEBAR_STORE_FILE)
+}
+
+export function expandTodoSidebar(channel = "latest", stateHome?: string) {
+  const path = todoSidebarStatePath(channel, stateHome)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, JSON.stringify({ open: true }))
+}
 
 type Todo = {
   status: "pending" | "in_progress" | "completed" | "cancelled"
@@ -87,43 +102,57 @@ function TodoProgress(props: {
   )
 }
 
-export default Plugin.define({
-  id: "local.todo-progress.tui",
-  setup(context) {
-    const visibleSidebars = new Map<string, number>()
-    const stopSidebar = context.ui.slot({
-      append: "sidebar.content",
-      render: input => {
-        createEffect(() => {
-          const sessionID = input.sessionID
-          visibleSidebars.set(sessionID, (visibleSidebars.get(sessionID) ?? 0) + 1)
-          onCleanup(() => {
-            const remaining = (visibleSidebars.get(sessionID) ?? 1) - 1
-            if (remaining === 0) visibleSidebars.delete(sessionID)
-            else visibleSidebars.set(sessionID, remaining)
-          })
-        })
-        return null
-      },
-    })
-    const stopFooter = context.ui.slot({
-      append: "prompt.footer.status",
-      render: input => (
-        <TodoProgress
-          context={context}
-          sessionID={input.sessionID}
-          openSidebar={() => {
-            if (input.sessionID && !visibleSidebars.has(input.sessionID)) {
-              context.keymap.dispatch("session.sidebar.toggle")
-            }
-          }}
-        />
-      ),
-    })
+export type TodoProgressPluginOptions = {
+  readonly expandTodoSidebar?: (channel: string) => void
+}
 
-    return () => {
-      stopFooter()
-      stopSidebar()
-    }
-  },
-})
+export function createTodoProgressPlugin(options: TodoProgressPluginOptions = {}) {
+  const expand = options.expandTodoSidebar ?? expandTodoSidebar
+
+  return Plugin.define({
+    id: "local.todo-progress.tui",
+    setup(context) {
+      const visibleSidebars = new Map<string, number>()
+      const stopSidebar = context.ui.slot({
+        append: "sidebar.content",
+        render: input => {
+          createEffect(() => {
+            const sessionID = input.sessionID
+            visibleSidebars.set(sessionID, (visibleSidebars.get(sessionID) ?? 0) + 1)
+            onCleanup(() => {
+              const remaining = (visibleSidebars.get(sessionID) ?? 1) - 1
+              if (remaining === 0) visibleSidebars.delete(sessionID)
+              else visibleSidebars.set(sessionID, remaining)
+            })
+          })
+          return null
+        },
+      })
+      const stopFooter = context.ui.slot({
+        append: "prompt.footer.status",
+        render: input => (
+          <TodoProgress
+            context={context}
+            sessionID={input.sessionID}
+            openSidebar={() => {
+              if (!input.sessionID) return
+              try {
+                expand(context.app?.channel ?? "latest")
+              } catch {}
+              if (!visibleSidebars.has(input.sessionID)) {
+                context.keymap.dispatch("session.sidebar.toggle")
+              }
+            }}
+          />
+        ),
+      })
+
+      return () => {
+        stopFooter()
+        stopSidebar()
+      }
+    },
+  })
+}
+
+export default createTodoProgressPlugin()

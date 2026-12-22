@@ -1,9 +1,12 @@
 import { afterEach, expect, mock, test } from "bun:test"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { rgbToHex } from "@opentui/core"
 import type { Plugin } from "@opencode/plugin/tui"
 import { createElement, insert, setProp, testRender, type JSX } from "@opentui/solid"
 import { createComponent, createSignal, Show } from "solid-js"
-import plugin from "./tui"
+import { createTodoProgressPlugin, expandTodoSidebar } from "./tui"
 
 type Todo = { status: "pending" | "in_progress" | "completed" | "cancelled" }
 type ToolStatus = "running" | "completed" | "error"
@@ -37,6 +40,8 @@ async function createHarness(options: {
   sessionID?: string
   running?: boolean
   sidebarVisible?: boolean
+  channel?: string
+  expandTodoSidebar?: (channel: string) => void
 } = {}) {
   const [messages, setMessages] = createSignal<Record<string, Message[]>>(
     options.messages ?? { "session-a": [todowrite(options.todos ?? [{ status: "completed" }, { status: "pending" }])] },
@@ -47,9 +52,11 @@ async function createHarness(options: {
   const [sidebarVisible, setSidebarVisible] = createSignal(options.sidebarVisible ?? false)
   const slots = new Map<string, Slot>()
   const dispatch = mock(() => setSidebarVisible(value => !value))
+  const expandTodoSidebar = mock(options.expandTodoSidebar ?? (() => {}))
   const directoryAction = mock(() => {})
   const unregister = mock(() => {})
   const context = {
+    app: { version: "2.6.7", channel: options.channel ?? "latest" },
     data: {
       session: {
         status: () => running() ? "running" : "idle",
@@ -66,6 +73,7 @@ async function createHarness(options: {
       },
     },
   } as unknown as Plugin.Context
+  const plugin = createTodoProgressPlugin({ expandTodoSidebar })
   const stop = plugin.setup(context) as () => void
   cleanups.push(stop)
   const input = {
@@ -96,6 +104,7 @@ async function createHarness(options: {
   return {
     ...view,
     dispatch,
+    expandTodoSidebar,
     directoryAction,
     unregister,
     sessionID,
@@ -321,4 +330,49 @@ test("shows the label in white while hovered", async () => {
   await view.mockMouse.moveTo(20, 2)
   await view.flush()
   expect(labelColor()).toBe("#888888")
+})
+
+test("expands the built-in todo sidebar section before opening a hidden sidebar", async () => {
+  const order: string[] = []
+  const view = await createHarness({
+    channel: "beta",
+    expandTodoSidebar: channel => order.push(`expand:${channel}`),
+  })
+  view.dispatch.mockImplementation(() => {
+    order.push("toggle")
+    view.setSidebarVisible(value => !value)
+  })
+  await view.mockMouse.click(2, 0)
+  expect(order).toEqual(["expand:beta", "toggle"])
+  expect(view.sidebarVisible()).toBe(true)
+})
+
+test("expands the built-in todo sidebar section when the sidebar is already visible", async () => {
+  const view = await createHarness({ sidebarVisible: true })
+  await view.mockMouse.click(2, 0)
+  expect(view.expandTodoSidebar).toHaveBeenCalledWith("latest")
+  expect(view.dispatch).not.toHaveBeenCalled()
+  expect(view.sidebarVisible()).toBe(true)
+})
+
+test("opens a hidden sidebar even when expanding the todo sidebar store fails", async () => {
+  const view = await createHarness({
+    expandTodoSidebar: () => {
+      throw new Error("permission denied")
+    },
+  })
+  await view.mockMouse.click(2, 0)
+  expect(view.dispatch).toHaveBeenCalledWith("session.sidebar.toggle")
+  expect(view.sidebarVisible()).toBe(true)
+})
+
+test("writes open true to the built-in todo sidebar store file", () => {
+  const stateHome = mkdtempSync(join(tmpdir(), "todo-progress-state-"))
+  cleanups.push(() => rmSync(stateHome, { recursive: true, force: true }))
+  expandTodoSidebar("latest", stateHome)
+  const stored = readFileSync(
+    join(stateHome, "opencode", "latest", "tui", "plugin.opencode.sidebar.todo.view.json"),
+    "utf8",
+  )
+  expect(JSON.parse(stored)).toEqual({ open: true })
 })
