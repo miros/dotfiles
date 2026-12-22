@@ -83,6 +83,10 @@ export function TokenLimitsPanel(props: {
     return width
   })
 
+  const activeProvider = createMemo(() =>
+    providerForModelProviderID(props.context.ui.model.current()?.providerID),
+  )
+
   const muted = () => theme.text.muted
   const faint = () => theme.text.faint ?? theme.text.muted
   const warning = () => theme.text.feedback?.warning?.base ?? theme.text.muted
@@ -124,7 +128,20 @@ export function TokenLimitsPanel(props: {
       <Show when={!props.state.collapsed}>
         <box flexDirection="column" gap={0}>
           <For each={visibleProviders()} fallback={<text fg={muted()}>No providers available</text>}>
-            {entry => <ProviderBlock snapshot={entry.snapshot} label={entry.label} pctWidth={pctWidth()} theme={theme} now={tick()} warning={warning()} muted={muted()} faint={faint()} />}
+            {entry => (
+              <ProviderBlock
+                snapshot={entry.snapshot}
+                label={entry.label}
+                active={activeProvider() === entry.id}
+                pctWidth={pctWidth()}
+                theme={theme}
+                now={tick()}
+                accent={accent()}
+                warning={warning()}
+                muted={muted()}
+                faint={faint()}
+              />
+            )}
           </For>
         </box>
       </Show>
@@ -134,18 +151,28 @@ export function TokenLimitsPanel(props: {
 
 function ProviderBlock(props: {
   readonly label: string
+  readonly active: boolean
   readonly snapshot?: ProviderSnapshot
   readonly pctWidth: number
   readonly theme: Plugin.Context["theme"]
   readonly now: number
+  readonly accent: Plugin.Context["theme"]["text"]["base"]
   readonly warning: Plugin.Context["theme"]["text"]["base"]
   readonly muted: Plugin.Context["theme"]["text"]["base"]
   readonly faint: Plugin.Context["theme"]["text"]["base"]
 }) {
   return (
-    <box flexDirection="column">
+    <box
+      flexDirection="column"
+      border={props.active ? ["left"] : false}
+      borderStyle={props.active ? "heavy" : undefined}
+      borderColor={props.active ? props.accent : undefined}
+      paddingLeft={props.active ? 1 : 2}
+    >
       <box flexDirection="row" justifyContent="space-between">
-        <text fg={props.snapshot?.error ? props.muted : props.theme.text.base}>{props.label}</text>
+        <text fg={props.snapshot?.error ? props.muted : props.theme.text.base}>
+          {props.label}
+        </text>
         <Show when={props.snapshot?.error}>
           {error => <text fg={props.warning}>{`! ${formatShortError(error())}`}</text>}
         </Show>

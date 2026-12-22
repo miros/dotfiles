@@ -245,6 +245,19 @@ test("shows footer warning only when current model provider is in red zone", asy
   expect(harness.footer.captureCharFrame()).toContain("l:95%")
 })
 
+test("highlights active model provider with left bar in sidebar", async () => {
+  const harness = await createHarness({ modelProviderID: "antigravity" })
+  const firstLines = harness.captureCharFrame().split("\n")
+  expect(firstLines.find(line => line.includes("Google"))).toContain("┃ Google")
+  expect(firstLines.find(line => line.includes("OpenAI"))).not.toContain("┃")
+
+  harness.setModelProviderID("openai")
+  await harness.flush()
+  const nextLines = harness.captureCharFrame().split("\n")
+  expect(nextLines.find(line => line.includes("OpenAI"))).toContain("┃ OpenAI")
+  expect(nextLines.find(line => line.includes("Google"))).not.toContain("┃")
+})
+
 test("registers /limits command to force-refresh all providers", async () => {
   const harness = await createHarness()
   const refresh = harness.commands.find(cmd => cmd.slash?.name === "limits")
