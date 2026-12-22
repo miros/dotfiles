@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin/tui"
-import { createSignal } from "solid-js"
+import { createEffect, createSignal, onCleanup } from "solid-js"
 import { TokenLimitsFooterWarning, TokenLimitsPanel } from "./panel"
 import { defaultFetchers, providerForModelProviderID } from "./providers"
 import { createLimitsScheduler } from "./scheduler"
@@ -52,6 +52,21 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
         void scheduler.refreshAll(true)
       }
 
+      const visibleSidebars = new Map<string, number>()
+
+      const openLimits = async () => {
+        if (state.collapsed) {
+          await saveState(draft => {
+            draft.collapsed = false
+          })
+        }
+        const route = context.ui.router.current()
+        if (route.type === "session" && !visibleSidebars.has(route.sessionID)) {
+          context.keymap.dispatch("session.sidebar.toggle")
+        }
+        await scheduler.refreshAll(true)
+      }
+
       const onSessionEnd = () => {
         const provider = providerForModelProviderID(context.ui.model.current()?.providerID)
         void scheduler.notifySessionEnded(provider)
@@ -65,21 +80,32 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
 
       const stopSlot = context.ui.slot({
         append: "sidebar.content",
-        render: () => (
-          <TokenLimitsPanel
-            context={context}
-            state={state}
-            refreshing={refreshing}
-            onToggle={toggle}
-            onRefresh={refresh}
-            now={options.now}
-          />
-        ),
+        render: input => {
+          createEffect(() => {
+            const sessionID = input.sessionID
+            visibleSidebars.set(sessionID, (visibleSidebars.get(sessionID) ?? 0) + 1)
+            onCleanup(() => {
+              const remaining = (visibleSidebars.get(sessionID) ?? 1) - 1
+              if (remaining <= 0) visibleSidebars.delete(sessionID)
+              else visibleSidebars.set(sessionID, remaining)
+            })
+          })
+          return (
+            <TokenLimitsPanel
+              context={context}
+              state={state}
+              refreshing={refreshing}
+              onToggle={toggle}
+              onRefresh={refresh}
+              now={options.now}
+            />
+          )
+        },
       })
 
       const stopFooter = context.ui.slot({
         append: "prompt.footer.status",
-        render: () => <TokenLimitsFooterWarning context={context} state={state} />,
+        render: () => <TokenLimitsFooterWarning context={context} state={state} onOpen={() => void openLimits()} />,
       })
 
       context.keymap.layer(() => ({
@@ -87,10 +113,10 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
         commands: [
           {
             id: "local.token-limits.refresh",
-            title: "Refresh Token Limits",
+            title: "Show & Refresh Token Limits",
             palette: true,
             slash: { name: "limits" },
-            run: () => scheduler.refreshAll(true),
+            run: openLimits,
           },
           {
             id: "local.token-limits.toggle",

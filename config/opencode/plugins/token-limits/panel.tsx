@@ -5,7 +5,7 @@ import {
   formatFooterWarning,
   formatReset,
   formatShortError,
-  peakUsedPercent,
+  lowestRemainingPercent,
   splitBar,
   WARN_THRESHOLD,
 } from "./format"
@@ -21,15 +21,15 @@ import {
 const BAR_WIDTH = 12
 const CLOCK_TICK_MS = 30_000
 
-function levelColor(usedPercent: number, theme: Plugin.Context["theme"]) {
-  if (usedPercent >= ERROR_THRESHOLD) return theme.text.feedback?.error?.base ?? theme.text.base
-  if (usedPercent >= WARN_THRESHOLD) return theme.text.feedback?.warning?.base ?? theme.text.base
+function levelColor(remainingPercent: number, theme: Plugin.Context["theme"]) {
+  if (remainingPercent <= ERROR_THRESHOLD) return theme.text.feedback?.error?.base ?? theme.text.base
+  if (remainingPercent <= WARN_THRESHOLD) return theme.text.feedback?.warning?.base ?? theme.text.base
   return theme.text.base
 }
 
-function barFillColor(usedPercent: number, theme: Plugin.Context["theme"]) {
-  if (usedPercent >= ERROR_THRESHOLD) return theme.text.feedback?.error?.base ?? theme.text.base
-  if (usedPercent >= WARN_THRESHOLD) return theme.text.feedback?.warning?.base ?? theme.text.base
+function barFillColor(remainingPercent: number, theme: Plugin.Context["theme"]) {
+  if (remainingPercent <= ERROR_THRESHOLD) return theme.text.feedback?.error?.base ?? theme.text.base
+  if (remainingPercent <= WARN_THRESHOLD) return theme.text.feedback?.warning?.base ?? theme.text.base
   return theme.text.feedback?.success?.base ?? theme.hue?.accent?.[500] ?? theme.text.base
 }
 
@@ -65,9 +65,9 @@ export function TokenLimitsPanel(props: {
   const collapsedSummary = createMemo(() => {
     const parts: string[] = []
     for (const entry of visibleProviders()) {
-      const peak = entry.snapshot ? peakUsedPercent(entry.snapshot.buckets) : undefined
-      if (peak === undefined) continue
-      parts.push(`${PROVIDER_INITIALS[entry.id]}:${peak}%`)
+      const lowest = entry.snapshot ? lowestRemainingPercent(entry.snapshot.buckets) : undefined
+      if (lowest === undefined) continue
+      parts.push(`${PROVIDER_INITIALS[entry.id]}:${lowest}`)
     }
     return parts.length > 0 ? ` (${parts.join(" ")})` : ""
   })
@@ -76,7 +76,7 @@ export function TokenLimitsPanel(props: {
     let width = 3
     for (const entry of visibleProviders()) {
       for (const bucket of entry.snapshot?.buckets ?? []) {
-        const len = `${bucket.usedPercent}%`.length
+        const len = `${bucket.remainingPercent}%`.length
         if (len > width) width = len
       }
     }
@@ -184,21 +184,21 @@ function ProviderBlock(props: {
       >
         <For each={props.snapshot!.buckets}>
           {bucket => {
-            const bar = splitBar(bucket.usedPercent, BAR_WIDTH)
-            const pct = `${bucket.usedPercent}%`.padStart(props.pctWidth)
+            const bar = splitBar(bucket.remainingPercent, BAR_WIDTH)
+            const pct = `${bucket.remainingPercent}%`.padStart(props.pctWidth)
             const reset = formatReset(bucket.resetAt, props.now)
             return (
               <box flexDirection="row" paddingLeft={1} gap={1}>
                 <text width={2} flexShrink={0} fg={props.muted}>{bucket.label}</text>
                 <box flexDirection="row" width={BAR_WIDTH} flexShrink={0}>
                   <Show when={bar.filled.length > 0}>
-                    <text fg={barFillColor(bucket.usedPercent, props.theme)}>{bar.filled}</text>
+                    <text fg={barFillColor(bucket.remainingPercent, props.theme)}>{bar.filled}</text>
                   </Show>
                   <Show when={bar.empty.length > 0}>
                     <text fg={props.faint}>{bar.empty}</text>
                   </Show>
                 </box>
-                <text width={props.pctWidth} flexShrink={0} fg={levelColor(bucket.usedPercent, props.theme)}>{pct}</text>
+                <text width={props.pctWidth} flexShrink={0} fg={levelColor(bucket.remainingPercent, props.theme)}>{pct}</text>
                 <text fg={props.muted}>{reset}</text>
               </box>
             )
@@ -212,7 +212,11 @@ function ProviderBlock(props: {
 export function TokenLimitsFooterWarning(props: {
   readonly context: Plugin.Context
   readonly state: LimitsStoreState
+  readonly onOpen: () => void
 }) {
+  const [hovered, setHovered] = createSignal(false)
+  let pressed = false
+
   const warningText = createMemo(() => {
     const provider = providerForModelProviderID(props.context.ui.model.current()?.providerID)
     if (!provider) return undefined
@@ -226,7 +230,32 @@ export function TokenLimitsFooterWarning(props: {
   return (
     <Show when={warningText()}>
       {text => (
-        <text fg={errorColor()} selectable={false}>
+        <text
+          fg={hovered() ? props.context.theme.text.base : errorColor()}
+          selectable={false}
+          onMouseDown={event => {
+            if (event.button !== 0) return
+            event.stopPropagation()
+            event.preventDefault()
+            pressed = true
+          }}
+          onMouseUp={event => {
+            if (event.button !== 0) return
+            event.stopPropagation()
+            event.preventDefault()
+            const clicked = pressed && !event.isDragging
+            pressed = false
+            if (clicked) props.onOpen()
+          }}
+          onMouseOver={() => setHovered(true)}
+          onMouseOut={() => {
+            setHovered(false)
+            pressed = false
+          }}
+          onMouseDrag={() => {
+            pressed = false
+          }}
+        >
           {text()}
         </text>
       )}

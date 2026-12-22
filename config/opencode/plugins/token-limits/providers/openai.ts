@@ -35,7 +35,7 @@ function parseWindow(id: string, window?: CodexWindow | null): LimitBucket | und
   return {
     id,
     label,
-    usedPercent: clampPercent(window.usedPercent),
+    remainingPercent: clampPercent(100 - window.usedPercent),
     resetAt,
   }
 }

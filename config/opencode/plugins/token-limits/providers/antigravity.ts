@@ -59,7 +59,7 @@ export function parseAntigravityUsage(raw: string): ProviderFetchResult {
       return {
         id: bucket.id ?? `agy-${label}`,
         label,
-        usedPercent: clampPercent((1 - bucket.remaining_fraction!) * 100),
+        remainingPercent: clampPercent(bucket.remaining_fraction! * 100),
         resetAt: bucket.reset_time || undefined,
       }
     })

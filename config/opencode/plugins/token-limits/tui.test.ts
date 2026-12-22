@@ -27,6 +27,7 @@ async function createHarness(options: {
   initial?: LimitsStoreState
   now?: number
   modelProviderID?: string
+  sidebarOpen?: boolean
 } = {}) {
   const now = options.now ?? Date.parse("2026-12-22T17:00:00Z")
   const [store, setStore] = createStore<LimitsStoreState>(
@@ -35,25 +36,26 @@ async function createHarness(options: {
   const [modelProviderID, setModelProviderID] = createSignal<string | undefined>(options.modelProviderID)
   const handlers = new Map<string, Set<() => void>>()
   const commands: KeymapCommand[] = []
+  const dispatch = mock(() => {})
   const slots = new Map<string, Slot>()
 
   const fetchers: ProviderFetchers = options.fetchers ?? {
     claude: mock(async () => ({
       buckets: [
-        { id: "five_hour", label: "5h", usedPercent: 0 },
-        { id: "seven_day", label: "7d", usedPercent: 0, resetAt: "2026-12-29T10:00:00Z" },
+        { id: "five_hour", label: "5h", remainingPercent: 100 },
+        { id: "seven_day", label: "7d", remainingPercent: 100, resetAt: "2026-12-29T10:00:00Z" },
       ],
     })),
     antigravity: mock(async () => ({
       buckets: [
-        { id: "gemini-5h", label: "5h", usedPercent: 2, resetAt: "2026-12-22T21:56:00Z" },
-        { id: "gemini-weekly", label: "7d", usedPercent: 4, resetAt: "2026-12-25T22:00:00Z" },
+        { id: "gemini-5h", label: "5h", remainingPercent: 98, resetAt: "2026-12-22T21:56:00Z" },
+        { id: "gemini-weekly", label: "7d", remainingPercent: 96, resetAt: "2026-12-25T22:00:00Z" },
       ],
     })),
     openai: mock(async () => ({
       buckets: [
-        { id: "primary", label: "5h", usedPercent: 5, resetAt: "2026-12-22T21:20:00Z" },
-        { id: "secondary", label: "7d", usedPercent: 9, resetAt: "2026-12-28T19:00:00Z" },
+        { id: "primary", label: "5h", remainingPercent: 95, resetAt: "2026-12-22T21:20:00Z" },
+        { id: "secondary", label: "7d", remainingPercent: 91, resetAt: "2026-12-28T19:00:00Z" },
       ],
     })),
   }
@@ -92,11 +94,15 @@ async function createHarness(options: {
       },
     },
     keymap: {
+      dispatch,
       layer: (factory: () => { commands?: KeymapCommand[] }) => {
         commands.push(...(factory().commands ?? []))
       },
     },
     ui: {
+      router: {
+        current: () => ({ type: "session", sessionID: "s1" }),
+      },
       model: {
         current: () => {
           const providerID = modelProviderID()
@@ -119,10 +125,13 @@ async function createHarness(options: {
   const cleanup = plugin.setup(context)
   if (typeof cleanup === "function") cleanups.push(cleanup)
 
+  const sidebarOpen = options.sidebarOpen ?? true
   const view = await testRender(
     () => {
       const container = createElement("box")
-      insert(container, () => slots.get("sidebar.content")!.render({ sessionID: "s1" }))
+      if (sidebarOpen) {
+        insert(container, () => slots.get("sidebar.content")!.render({ sessionID: "s1" }))
+      }
       return container as unknown as JSX.Element
     },
     { width: 34, height: 18 },
@@ -150,6 +159,7 @@ async function createHarness(options: {
     footer,
     store,
     commands,
+    dispatch,
     fetchers,
     setModelProviderID,
     emit: (type: string) => {
@@ -158,15 +168,15 @@ async function createHarness(options: {
   }
 }
 
-test("renders used percentages and reset times in sidebar.content", async () => {
+test("renders remaining percentages and reset times in sidebar.content", async () => {
   const harness = await createHarness()
   const frame = harness.captureCharFrame()
 
   expect(frame).toContain("▼ Token Limits [↻]")
   expect(frame.indexOf("Claude")).toBeLessThan(frame.indexOf("OpenAI"))
   expect(frame.indexOf("OpenAI")).toBeLessThan(frame.indexOf("Google"))
-  expect(frame).toContain("■■■■■■■■■■■■  2% 4h 56m")
-  expect(frame).toContain(" 9% 6d 2h")
+  expect(frame).toContain("■■■■■■■■■■■■  98% 4h 56m")
+  expect(frame).toContain(" 91% 6d 2h")
 })
 
 test("toggles collapse via command and shows compact summary", async () => {
@@ -179,7 +189,7 @@ test("toggles collapse via command and shows compact summary", async () => {
 
   const frame = harness.captureCharFrame()
   expect(harness.store.collapsed).toBe(true)
-  expect(frame).toContain("▶ Token Limits (C:0% O:9% G:4%)")
+  expect(frame).toContain("▶ Token Limits (C:100 O:91 G:96)")
   expect(frame).not.toContain("Google")
 })
 
@@ -188,12 +198,12 @@ test("aligns bars and percentages across 0%, partial, and 100% rows", async () =
     fetchers: {
       claude: async () => ({
         buckets: [
-          { id: "five_hour", label: "5h", usedPercent: 0 },
-          { id: "seven_day", label: "7d", usedPercent: 8 },
+          { id: "five_hour", label: "5h", remainingPercent: 0 },
+          { id: "seven_day", label: "7d", remainingPercent: 8 },
         ],
       }),
       antigravity: async () => ({
-        buckets: [{ id: "gemini-5h", label: "5h", usedPercent: 100 }],
+        buckets: [{ id: "gemini-5h", label: "5h", remainingPercent: 100 }],
       }),
       openai: async () => ({ buckets: [], unavailable: true }),
     },
@@ -215,26 +225,26 @@ test("shows footer warning only when current model provider is in red zone", asy
     fetchers: {
       claude: async () => ({
         buckets: [
-          { id: "five_hour", label: "5h", usedPercent: 92 },
-          { id: "seven_day", label: "7d", usedPercent: 40 },
+          { id: "five_hour", label: "5h", remainingPercent: 8 },
+          { id: "seven_day", label: "7d", remainingPercent: 60 },
         ],
       }),
       antigravity: async () => ({
         buckets: [
-          { id: "gemini-5h", label: "5h", usedPercent: 20 },
-          { id: "gemini-weekly", label: "7d", usedPercent: 95 },
+          { id: "gemini-5h", label: "5h", remainingPercent: 80 },
+          { id: "gemini-weekly", label: "7d", remainingPercent: 5 },
         ],
       }),
       openai: async () => ({
         buckets: [
-          { id: "primary", label: "5h", usedPercent: 85 },
-          { id: "secondary", label: "7d", usedPercent: 50 },
+          { id: "primary", label: "5h", remainingPercent: 15 },
+          { id: "secondary", label: "7d", remainingPercent: 50 },
         ],
       }),
     },
   })
 
-  expect(harness.footer.captureCharFrame()).toContain("l:92%")
+  expect(harness.footer.captureCharFrame()).toContain("l:8%")
 
   harness.setModelProviderID("openai")
   await harness.footer.flush()
@@ -242,7 +252,28 @@ test("shows footer warning only when current model provider is in red zone", asy
 
   harness.setModelProviderID("antigravity")
   await harness.footer.flush()
-  expect(harness.footer.captureCharFrame()).toContain("l:95%")
+  expect(harness.footer.captureCharFrame()).toContain("l:5%")
+})
+
+test("clicking footer warning expands limits and opens hidden sidebar", async () => {
+  const harness = await createHarness({
+    sidebarOpen: false,
+    modelProviderID: "anthropic",
+    initial: { collapsed: true, providers: {} },
+    fetchers: {
+      claude: async () => ({
+        buckets: [{ id: "five_hour", label: "5h", remainingPercent: 6 }],
+      }),
+      antigravity: async () => ({ buckets: [] }),
+      openai: async () => ({ buckets: [] }),
+    },
+  })
+
+  expect(harness.footer.captureCharFrame()).toContain("l:6%")
+  await harness.footer.mockMouse.click(1, 0)
+  await harness.footer.flush()
+  expect(harness.store.collapsed).toBe(false)
+  expect(harness.dispatch).toHaveBeenCalledWith("session.sidebar.toggle")
 })
 
 test("highlights active model provider with left bar in sidebar", async () => {
@@ -258,13 +289,27 @@ test("highlights active model provider with left bar in sidebar", async () => {
   expect(nextLines.find(line => line.includes("Google"))).not.toContain("┃")
 })
 
-test("registers /limits command to force-refresh all providers", async () => {
-  const harness = await createHarness()
-  const refresh = harness.commands.find(cmd => cmd.slash?.name === "limits")
-  expect(refresh).toBeDefined()
+test("/limits expands limits, opens hidden sidebar, and refreshes all providers", async () => {
+  const closed = await createHarness({
+    sidebarOpen: false,
+    initial: { collapsed: true, providers: {} },
+  })
+  const closedCmd = closed.commands.find(cmd => cmd.slash?.name === "limits")
+  expect(closedCmd).toBeDefined()
 
-  await refresh!.run()
-  expect(harness.fetchers.claude).toHaveBeenCalledTimes(2)
-  expect(harness.fetchers.antigravity).toHaveBeenCalledTimes(2)
-  expect(harness.fetchers.openai).toHaveBeenCalledTimes(2)
+  await closedCmd!.run()
+  expect(closed.store.collapsed).toBe(false)
+  expect(closed.dispatch).toHaveBeenCalledWith("session.sidebar.toggle")
+  expect(closed.fetchers.claude).toHaveBeenCalledTimes(2)
+  expect(closed.fetchers.antigravity).toHaveBeenCalledTimes(2)
+  expect(closed.fetchers.openai).toHaveBeenCalledTimes(2)
+
+  const open = await createHarness({
+    sidebarOpen: true,
+    initial: { collapsed: true, providers: {} },
+  })
+  const openCmd = open.commands.find(cmd => cmd.slash?.name === "limits")
+  await openCmd!.run()
+  expect(open.store.collapsed).toBe(false)
+  expect(open.dispatch).not.toHaveBeenCalled()
 })

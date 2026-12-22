@@ -6,7 +6,7 @@ import { providerForModelProviderID } from "./providers"
 import { parseOpenAIRateLimits } from "./providers/openai"
 
 describe("parseAntigravityUsage", () => {
-  test("extracts only Gemini Models and converts remaining_fraction to usedPercent", () => {
+  test("extracts only Gemini Models with remainingPercent", () => {
     const raw = JSON.stringify({
       status: "SUCCESS",
       command: {
@@ -45,8 +45,8 @@ describe("parseAntigravityUsage", () => {
     const result = parseAntigravityUsage(raw)
     expect(result.unavailable).toBeUndefined()
     expect(result.buckets).toEqual([
-      { id: "gemini-5h", label: "5h", usedPercent: 2, resetAt: "2026-12-22T21:36:48Z" },
-      { id: "gemini-weekly", label: "7d", usedPercent: 4, resetAt: "2026-12-25T21:42:25Z" },
+      { id: "gemini-5h", label: "5h", remainingPercent: 98, resetAt: "2026-12-22T21:36:48Z" },
+      { id: "gemini-weekly", label: "7d", remainingPercent: 96, resetAt: "2026-12-25T21:42:25Z" },
     ])
   })
 
@@ -72,13 +72,13 @@ describe("parseOpenAIRateLimits", () => {
       {
         id: "primary",
         label: "5h",
-        usedPercent: 5,
+        remainingPercent: 95,
         resetAt: new Date(1797972906 * 1000).toISOString(),
       },
       {
         id: "secondary",
         label: "7d",
-        usedPercent: 9,
+        remainingPercent: 91,
         resetAt: new Date(1798391762 * 1000).toISOString(),
       },
     ])
@@ -110,8 +110,8 @@ describe("parseClaudeUsage", () => {
     })
 
     expect(result.buckets).toEqual([
-      { id: "five_hour", label: "5h", usedPercent: 32, resetAt: "2026-12-22T22:00:00Z" },
-      { id: "seven_day", label: "7d", usedPercent: 15, resetAt: "2026-12-29T10:00:00+00:00" },
+      { id: "five_hour", label: "5h", remainingPercent: 68, resetAt: "2026-12-22T22:00:00Z" },
+      { id: "seven_day", label: "7d", remainingPercent: 85, resetAt: "2026-12-29T10:00:00+00:00" },
     ])
   })
 

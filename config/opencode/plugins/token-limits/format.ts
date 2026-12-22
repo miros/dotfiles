@@ -1,7 +1,7 @@
 import type { LimitBucket } from "./types"
 
-export const WARN_THRESHOLD = 75
-export const ERROR_THRESHOLD = 90
+export const WARN_THRESHOLD = 25
+export const ERROR_THRESHOLD = 10
 
 export function clampPercent(value: number): number {
   if (!Number.isFinite(value)) return 0
@@ -24,8 +24,8 @@ export function formatReset(resetAt?: string, now = Date.now()): string {
   return `${minutes}m`
 }
 
-export function splitBar(usedPercent: number, width = 12): { filled: string; empty: string } {
-  const clamped = clampPercent(usedPercent)
+export function splitBar(remainingPercent: number, width = 12): { filled: string; empty: string } {
+  const clamped = clampPercent(remainingPercent)
   const filledCount = Math.round((clamped / 100) * width)
   return {
     filled: "■".repeat(filledCount),
@@ -41,19 +41,19 @@ export function formatWindowLabel(minutes: number): string {
   return `${minutes}m`
 }
 
-export function peakUsedPercent(buckets: readonly LimitBucket[]): number | undefined {
+export function lowestRemainingPercent(buckets: readonly LimitBucket[]): number | undefined {
   if (buckets.length === 0) return undefined
-  let peak = 0
+  let lowest = 100
   for (const bucket of buckets) {
-    if (bucket.usedPercent > peak) peak = bucket.usedPercent
+    if (bucket.remainingPercent < lowest) lowest = bucket.remainingPercent
   }
-  return peak
+  return lowest
 }
 
 export function formatFooterWarning(buckets: readonly LimitBucket[]): string | undefined {
-  const peak = peakUsedPercent(buckets)
-  if (peak === undefined || peak < ERROR_THRESHOLD) return undefined
-  return `l:${peak}%`
+  const lowest = lowestRemainingPercent(buckets)
+  if (lowest === undefined || lowest > ERROR_THRESHOLD) return undefined
+  return `l:${lowest}%`
 }
 
 export function formatShortError(error: string): string {

@@ -41,7 +41,7 @@ function toBucket(id: string, label: string, raw?: ClaudeBucket | null): LimitBu
   return {
     id,
     label,
-    usedPercent: clampPercent(raw.utilization),
+    remainingPercent: clampPercent(100 - raw.utilization),
     resetAt: raw.resets_at || undefined,
   }
 }
@@ -70,7 +70,7 @@ export function parseClaudeUsage(message: ClaudeControlResponse): ProviderFetchR
       buckets.push({
         id: entry.kind ?? label,
         label,
-        usedPercent: clampPercent(entry.percent),
+        remainingPercent: clampPercent(100 - entry.percent),
         resetAt: entry.resets_at || undefined,
       })
     }

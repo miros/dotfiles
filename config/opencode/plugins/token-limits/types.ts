@@ -17,7 +17,7 @@ export const PROVIDER_INITIALS: Readonly<Record<ProviderId, string>> = {
 export type LimitBucket = {
   readonly id: string
   readonly label: string
-  readonly usedPercent: number
+  readonly remainingPercent: number
   readonly resetAt?: string
 }
 

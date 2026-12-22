@@ -22,8 +22,8 @@ describe("createLimitsScheduler", () => {
     let release!: () => void
     const claudeFetch = mock(
       () =>
-        new Promise<{ buckets: Array<{ id: string; label: string; usedPercent: number }> }>(resolve => {
-          release = () => resolve({ buckets: [{ id: "5h", label: "5h", usedPercent: 10 }] })
+        new Promise<{ buckets: Array<{ id: string; label: string; remainingPercent: number }> }>(resolve => {
+          release = () => resolve({ buckets: [{ id: "5h", label: "5h", remainingPercent: 10 }] })
         }),
     )
     const fetchers: ProviderFetchers = {
@@ -41,12 +41,12 @@ describe("createLimitsScheduler", () => {
     await Promise.all([first, second])
 
     expect(claudeFetch).toHaveBeenCalledTimes(1)
-    expect(store.getState().providers.claude?.buckets[0]?.usedPercent).toBe(10)
+    expect(store.getState().providers.claude?.buckets[0]?.remainingPercent).toBe(10)
   })
 
   test("skips refresh when shared cache is still within cooldown", async () => {
     let currentTime = 100_000
-    const claudeFetch = mock(async () => ({ buckets: [{ id: "5h", label: "5h", usedPercent: 20 }] }))
+    const claudeFetch = mock(async () => ({ buckets: [{ id: "5h", label: "5h", remainingPercent: 20 }] }))
     const fetchers: ProviderFetchers = {
       claude: claudeFetch,
       antigravity: async () => ({ buckets: [] }),
@@ -58,7 +58,7 @@ describe("createLimitsScheduler", () => {
         claude: {
           provider: "claude",
           label: "Claude",
-          buckets: [{ id: "5h", label: "5h", usedPercent: 12 }],
+          buckets: [{ id: "5h", label: "5h", remainingPercent: 12 }],
           fetchedAt: 90_000,
         },
       },
@@ -77,7 +77,7 @@ describe("createLimitsScheduler", () => {
     currentTime = 160_000
     await scheduler.notifySessionEnded("claude")
     expect(claudeFetch).toHaveBeenCalledTimes(1)
-    expect(store.getState().providers.claude?.buckets[0]?.usedPercent).toBe(20)
+    expect(store.getState().providers.claude?.buckets[0]?.remainingPercent).toBe(20)
   })
 
   test("preserves cached buckets and backs off on error until forced", async () => {
@@ -85,7 +85,7 @@ describe("createLimitsScheduler", () => {
     let shouldFail = true
     const openaiFetch = mock(async () => {
       if (shouldFail) throw new Error("timeout")
-      return { buckets: [{ id: "5h", label: "5h", usedPercent: 30 }] }
+      return { buckets: [{ id: "5h", label: "5h", remainingPercent: 30 }] }
     })
     const fetchers: ProviderFetchers = {
       claude: async () => ({ buckets: [] }),
@@ -98,7 +98,7 @@ describe("createLimitsScheduler", () => {
         openai: {
           provider: "openai",
           label: "OpenAI",
-          buckets: [{ id: "5h", label: "5h", usedPercent: 5 }],
+          buckets: [{ id: "5h", label: "5h", remainingPercent: 5 }],
           fetchedAt: 500_000,
         },
       },
@@ -113,7 +113,7 @@ describe("createLimitsScheduler", () => {
 
     await scheduler.refreshProvider("openai", { force: true })
     expect(store.getState().providers.openai?.error).toBe("timeout")
-    expect(store.getState().providers.openai?.buckets[0]?.usedPercent).toBe(5)
+    expect(store.getState().providers.openai?.buckets[0]?.remainingPercent).toBe(5)
 
     // Within backoff window, non-forced refresh is skipped
     currentTime += 30_000
@@ -125,14 +125,14 @@ describe("createLimitsScheduler", () => {
     await scheduler.refreshProvider("openai", { force: true })
     expect(openaiFetch).toHaveBeenCalledTimes(2)
     expect(store.getState().providers.openai?.error).toBeUndefined()
-    expect(store.getState().providers.openai?.buckets[0]?.usedPercent).toBe(30)
+    expect(store.getState().providers.openai?.buckets[0]?.remainingPercent).toBe(30)
   })
 
   test("refreshes all providers in parallel on refreshAll", async () => {
     const called: ProviderId[] = []
     const make = (id: ProviderId) => async () => {
       called.push(id)
-      return { buckets: [{ id: "5h", label: "5h", usedPercent: 1 }] }
+      return { buckets: [{ id: "5h", label: "5h", remainingPercent: 1 }] }
     }
     const store = createStore()
     const scheduler = createLimitsScheduler({
