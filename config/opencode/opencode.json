@@ -52,5 +52,8 @@
   "experimental": {
     "todo": true
   },
-  "plugins": ["/Users/miros/pjs/opencode-antigravity-acp"],
+  "plugins": [
+    "/Users/miros/pjs/opencode-antigravity-acp",
+    "/Users/miros/pjs/opencode-md-reader"
+  ],
 }

@@ -27,7 +27,8 @@
     "scrollbar": false,
     "thinking": "show",
     "grouping": "auto",
-    "verbosity": "medium"
+    "verbosity": "medium",
+    "markdown": "rendered"
   },
   "attention": {
     "notifications": true,
@@ -45,5 +46,8 @@
   "terminal": {
     "title": false,
     "copy": "select"
+  },
+  "prompt": {
+    "image_preview": false
   }
 }
