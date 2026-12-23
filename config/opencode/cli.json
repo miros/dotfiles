@@ -48,5 +48,9 @@
   },
   "prompt": {
     "image_preview": true
+  },
+  "experimental": {
+    "session-find": true,
+    "rich_media": true
   }
 }
