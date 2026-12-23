@@ -29,28 +29,10 @@ export default Plugin.define({
   id: "local.turn-jump.tui",
   setup(context) {
     let latestJump = 0
-    let lastStop: { sessionID: string; messageID: string; offset?: number } | undefined
 
     const messagesOf = (sessionID: string) => context.data.session.message.list(sessionID) ?? []
     const stopsOf = (sessionID: string) =>
       findStops(messagesOf(sessionID), context.data.session.get(sessionID)?.revert?.messageID)
-
-    const scrollTo = (sessionID: string, scrollBox: ScrollBoxRenderable, stop: Stop, row: Renderable) => {
-      const current: NonNullable<typeof lastStop> = { sessionID, messageID: stop.messageID }
-      lastStop = current
-      scrollBox.scrollChildIntoView(row, { align: "start", inset: stop.inset })
-      scrollBox.afterLayout(() => {
-        current.offset = rowOffset(scrollBox, row)
-      })
-    }
-
-    const isAtLastStop = (sessionID: string, scrollBox: ScrollBoxRenderable, stops: Stop[]) => {
-      if (lastStop?.sessionID !== sessionID) return false
-      const stop = stops.find(stop => stop.messageID === lastStop?.messageID)
-      const row = stop && findRow(scrollBox, stop)
-      if (!row) return false
-      return lastStop.offset === undefined || lastStop.offset === rowOffset(scrollBox, row)
-    }
 
     const findTargetIndex = (
       sessionID: string,
@@ -59,19 +41,22 @@ export default Plugin.define({
       firstRenderedID: string,
       direction: Direction,
     ) => {
-      if (isAtLastStop(sessionID, scrollBox, stops)) {
-        const index = stops.findIndex(stop => stop.messageID === lastStop?.messageID)
-        return direction === "next" ? index + 1 : index - 1
-      }
       const order = new Map(messagesOf(sessionID).map((message, index) => [message.id as string, index]))
       const firstRendered = order.get(firstRenderedID)!
-      const distances = stops.map(stop => {
+      const isAboveRendered = (stop: Stop) => order.get(stop.messageID)! <= firstRendered
+
+      if (direction === "previous") {
+        return stops.findLastIndex(stop => {
+          const row = findRow(scrollBox, stop)
+          return row ? rowOffset(scrollBox, row) < 0 : isAboveRendered(stop)
+        })
+      }
+      const index = stops.findIndex(stop => {
         const row = findRow(scrollBox, stop)
-        if (row) return rowOffset(scrollBox, row) - stop.inset
-        return order.get(stop.messageID)! <= firstRendered ? -Infinity : Infinity
+        if (!row) return !isAboveRendered(stop)
+        const offset = rowOffset(scrollBox, row)
+        return offset > stop.inset && offset + row.height > scrollBox.viewport.height
       })
-      if (direction === "previous") return distances.findLastIndex(distance => distance < 0)
-      const index = distances.findIndex(distance => distance > 0)
       return index === -1 ? stops.length : index
     }
 
@@ -132,7 +117,7 @@ export default Plugin.define({
         const target = findTarget()
         const row = target && findRow(scrollBox, target)
         if (row) {
-          scrollTo(sessionID, scrollBox, target, row)
+          scrollBox.scrollChildIntoView(row, { align: "start", inset: target.inset })
           return
         }
         if (!(await waitForRows(scrollBox, direction, isCurrent))) return

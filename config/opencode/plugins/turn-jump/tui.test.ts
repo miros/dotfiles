@@ -85,6 +85,9 @@ async function createHarness(options: {
     render: setup.renderOnce,
     offset: (id: string) => scrollBox.findDescendantById(id)!.y - scrollBox.viewport.y,
     addRow: (row: Row) => scrollBox.add(createRow(row)),
+    pressWithoutRender: (key: "alt+[" | "alt+]") => {
+      void commands.find(command => command.bind === key)!.run()
+    },
     async press(key: "alt+[" | "alt+]") {
       let done = false
       const run = Promise.resolve(commands.find(command => command.bind === key)!.run()).then(() => { done = true })
@@ -119,19 +122,70 @@ test("alt+[ and alt+] move between prompts and final replies", async () => {
   expect(view.offset("a2")).toBe(1)
 })
 
-test("continues from the last stop when a short reply cannot reach the top", async () => {
-  const view = await createHarness({
-    messages: [user("u1"), reply("a1"), user("u2"), reply("a2")],
-    rows: [{ id: "u1", height: 3 }, { id: "a1", height: 20 }, { id: "u2", height: 1 }, { id: "a2", height: 2 }],
-  })
+const SHORT_LAST_TURN = {
+  messages: [user("u1"), reply("a1"), user("u2"), reply("a2")],
+  rows: [{ id: "u1", height: 3 }, { id: "a1", height: 20 }, { id: "u2", height: 1 }, { id: "a2", height: 2 }],
+}
 
+test("alt+[ skips a visible prompt and reply", async () => {
+  const view = await createHarness(SHORT_LAST_TURN)
   await view.press("alt+[")
   expect(view.offset("a1")).toBe(1)
+
   await view.press("alt+]")
+  view.scrollBox.scrollTo(view.scrollBox.scrollHeight)
+  await view.render()
+  await view.press("alt+[")
+  expect(view.offset("a1")).toBe(1)
+})
+
+test("alt+[ goes to the start of a partly visible reply", async () => {
+  const view = await createHarness()
+  await view.press("alt+[")
+  view.scrollBox.scrollBy(5)
+  await view.render()
+  expect(view.offset("a2")).toBe(-4)
+  await view.press("alt+[")
+  expect(view.offset("a2")).toBe(1)
+})
+
+test("alt+] skips fully visible stops", async () => {
+  const view = await createHarness({
+    messages: [user("u1"), reply("a1"), user("u2"), reply("a2")],
+    rows: [{ id: "u1", height: 1 }, { id: "a1", height: 2 }, { id: "u2", height: 20 }, { id: "a2", height: 20 }],
+  })
+  view.scrollBox.scrollTo(0)
+  await view.render()
   await view.press("alt+]")
-  expect(view.offset("a2")).toBeGreaterThan(1)
-  await view.press("alt+[")
-  await view.press("alt+[")
+  expect(view.offset("u2")).toBe(0)
+})
+
+test("alt+] moves a partly visible reply to the top", async () => {
+  const view = await createHarness({
+    messages: [user("u1"), reply("a1")],
+    rows: [{ id: "u1", height: 3 }, { id: "a1", height: 30 }],
+  })
+  view.scrollBox.scrollTo(0)
+  await view.render()
+  expect(view.offset("a1")).toBeLessThan(VIEW_HEIGHT)
+  await view.press("alt+]")
+  expect(view.offset("a1")).toBe(1)
+})
+
+test("alt+] stays in place when nothing below is hidden", async () => {
+  const view = await createHarness(SHORT_LAST_TURN)
+  const before = view.scrollBox.scrollTop
+  await view.press("alt+]")
+  expect(view.scrollBox.scrollTop).toBe(before)
+})
+
+test("quick repeated presses each move one stop", async () => {
+  const view = await createHarness()
+  view.pressWithoutRender("alt+[")
+  view.pressWithoutRender("alt+[")
+  view.pressWithoutRender("alt+[")
+  await view.render()
+  await view.render()
   expect(view.offset("a1")).toBe(1)
 })
 
