@@ -21,6 +21,20 @@ import {
 
 const BAR_WIDTH = 12
 const CLOCK_TICK_MS = 30_000
+const INACTIVE_BAR_CHARS = {
+  topLeft: "",
+  topRight: "",
+  bottomLeft: "",
+  bottomRight: "",
+  horizontal: "",
+  vertical: " ",
+  topT: "",
+  bottomT: "",
+  leftT: "",
+  rightT: "",
+  cross: "",
+}
+const ACTIVE_BAR_CHARS = { ...INACTIVE_BAR_CHARS, vertical: "▍" }
 
 function levelColor(remainingPercent: number, theme: Plugin.Context["theme"]) {
   if (remainingPercent <= ERROR_THRESHOLD) return theme.text.feedback?.error?.base ?? theme.text.base
@@ -166,10 +180,10 @@ function ProviderBlock(props: {
   return (
     <box
       flexDirection="column"
-      border={props.active ? ["left"] : false}
-      borderStyle={props.active ? "heavy" : undefined}
-      borderColor={props.active ? props.accent : undefined}
-      paddingLeft={props.active ? 1 : 2}
+      border={["left"]}
+      customBorderChars={props.active ? ACTIVE_BAR_CHARS : INACTIVE_BAR_CHARS}
+      borderColor={props.accent}
+      marginLeft={1}
     >
       <box flexDirection="row" justifyContent="space-between">
         <text fg={props.snapshot?.error ? props.muted : props.theme.text.base}>
