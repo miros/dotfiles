@@ -14,7 +14,7 @@
     "view": "split"
   },
   "tabs": {
-    "enabled": true,
+    "mode": "on",
     "layout": "vertical",
     "scope": "cwd",
     "indicators": "status"
@@ -26,7 +26,8 @@
     "thinking": "show",
     "grouping": "auto",
     "verbosity": "medium",
-    "markdown": "rendered"
+    "markdown": "rendered",
+    "new_location": "inherit"
   },
   "attention": {
     "notifications": true,
@@ -46,6 +47,6 @@
     "copy": "select"
   },
   "prompt": {
-    "image_preview": false
+    "image_preview": true
   }
 }
