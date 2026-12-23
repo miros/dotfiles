@@ -1,4 +1,5 @@
 import type { Plugin } from "@opencode/plugin/tui"
+import type { BoxRenderable } from "@opentui/core"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import {
   ERROR_THRESHOLD,
@@ -40,6 +41,7 @@ export function TokenLimitsPanel(props: {
   readonly onToggle: () => void
   readonly onRefresh: () => void
   readonly now?: () => number
+  readonly ref?: (panel: BoxRenderable) => void
 }) {
   const { theme } = props.context
   const getNow = props.now ?? Date.now
@@ -93,7 +95,7 @@ export function TokenLimitsPanel(props: {
   const accent = () => theme.hue?.accent?.[500] ?? theme.text.base
 
   return (
-    <box flexDirection="column" gap={0}>
+    <box ref={panel => props.ref?.(panel)} flexDirection="column" gap={0}>
       <box flexDirection="row" gap={1}>
         <text
           fg={hoverToggle() ? accent() : theme.text.base}

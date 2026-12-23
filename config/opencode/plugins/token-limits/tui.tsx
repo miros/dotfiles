@@ -1,4 +1,5 @@
 import { Plugin } from "@opencode/plugin/tui"
+import type { Renderable, ScrollBoxRenderable } from "@opentui/core"
 import { createEffect, createSignal, onCleanup } from "solid-js"
 import { TokenLimitsFooterWarning, TokenLimitsPanel } from "./panel"
 import { defaultFetchers, providerForModelProviderID } from "./providers"
@@ -15,6 +16,15 @@ export type TokenLimitsPluginOptions = {
   readonly now?: () => number
   readonly pollIntervalMs?: number
   readonly eventCooldownMs?: number
+}
+
+function scrollToPanel(panel: Renderable) {
+  for (let node = panel.parent; node; node = node.parent) {
+    if (!("scrollChildIntoView" in node)) continue
+    const scrollBox = node as ScrollBoxRenderable
+    scrollBox.scrollChildIntoView(panel, { align: "start" })
+    return
+  }
 }
 
 export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) {
@@ -52,7 +62,8 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
         void scheduler.refreshAll(true)
       }
 
-      const visibleSidebars = new Map<string, number>()
+      const visiblePanels = new Map<string, Set<Renderable>>()
+      const pendingScroll = new Set<string>()
 
       const openLimits = async () => {
         if (state.collapsed) {
@@ -61,8 +72,14 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
           })
         }
         const route = context.ui.router.current()
-        if (route.type === "session" && !visibleSidebars.has(route.sessionID)) {
-          context.keymap.dispatch("session.sidebar.toggle")
+        if (route.type === "session") {
+          const panels = visiblePanels.get(route.sessionID)
+          if (panels) {
+            panels.forEach(scrollToPanel)
+          } else {
+            pendingScroll.add(route.sessionID)
+            context.keymap.dispatch("session.sidebar.toggle")
+          }
         }
         await scheduler.refreshAll(true)
       }
@@ -81,17 +98,23 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
       const stopSlot = context.ui.slot({
         append: "sidebar.content",
         render: input => {
+          let panel!: Renderable
           createEffect(() => {
             const sessionID = input.sessionID
-            visibleSidebars.set(sessionID, (visibleSidebars.get(sessionID) ?? 0) + 1)
+            const panels = visiblePanels.get(sessionID) ?? new Set<Renderable>()
+            panels.add(panel)
+            visiblePanels.set(sessionID, panels)
+            if (pendingScroll.delete(sessionID)) scrollToPanel(panel)
             onCleanup(() => {
-              const remaining = (visibleSidebars.get(sessionID) ?? 1) - 1
-              if (remaining <= 0) visibleSidebars.delete(sessionID)
-              else visibleSidebars.set(sessionID, remaining)
+              panels.delete(panel)
+              if (panels.size === 0) visiblePanels.delete(sessionID)
             })
           })
           return (
             <TokenLimitsPanel
+              ref={element => {
+                panel = element
+              }}
               context={context}
               state={state}
               refreshing={refreshing}

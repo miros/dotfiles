@@ -1,7 +1,8 @@
 import { afterEach, expect, mock, test } from "bun:test"
 import type { Plugin } from "@opencode/plugin/tui"
-import { createElement, insert, testRender, type JSX } from "@opentui/solid"
-import { createSignal } from "solid-js"
+import type { ScrollBoxRenderable } from "@opentui/core"
+import { createComponent, createElement, insert, setProp, testRender, type JSX } from "@opentui/solid"
+import { createSignal, Show } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { createTokenLimitsPlugin } from "./tui"
 import type { LimitsStoreState, ProviderFetchers } from "./types"
@@ -28,6 +29,7 @@ async function createHarness(options: {
   now?: number
   modelProviderID?: string
   sidebarOpen?: boolean
+  contentAbove?: number
 } = {}) {
   const now = options.now ?? Date.parse("2026-12-22T17:00:00Z")
   const [store, setStore] = createStore<LimitsStoreState>(
@@ -36,7 +38,10 @@ async function createHarness(options: {
   const [modelProviderID, setModelProviderID] = createSignal<string | undefined>(options.modelProviderID)
   const handlers = new Map<string, Set<() => void>>()
   const commands: KeymapCommand[] = []
-  const dispatch = mock(() => {})
+  const [sidebarOpen, setSidebarOpen] = createSignal(options.sidebarOpen ?? true)
+  const dispatch = mock((command: string) => {
+    if (command === "session.sidebar.toggle") setSidebarOpen(open => !open)
+  })
   const slots = new Map<string, Slot>()
 
   const fetchers: ProviderFetchers = options.fetchers ?? {
@@ -125,13 +130,31 @@ async function createHarness(options: {
   const cleanup = plugin.setup(context)
   if (typeof cleanup === "function") cleanups.push(cleanup)
 
-  const sidebarOpen = options.sidebarOpen ?? true
+  let sidebar: ScrollBoxRenderable | undefined
   const view = await testRender(
     () => {
       const container = createElement("box")
-      if (sidebarOpen) {
-        insert(container, () => slots.get("sidebar.content")!.render({ sessionID: "s1" }))
-      }
+      setProp(container, "height", "100%")
+      insert(container, () => createComponent(Show, {
+        keyed: true,
+        get when() { return sidebarOpen() },
+        get children() {
+          const scrollBox = createElement("scrollbox")
+          setProp(scrollBox, "flexGrow", 1)
+          setProp(scrollBox, "minHeight", 0)
+          setProp(scrollBox, "verticalScrollbarOptions", { visible: false })
+          setProp(scrollBox, "horizontalScrollbarOptions", { visible: false })
+          const content = createElement("box")
+          setProp(content, "flexShrink", 0)
+          const above = createElement("box")
+          setProp(above, "height", options.contentAbove ?? 0)
+          setProp(above, "flexShrink", 0)
+          insert(content, [above, slots.get("sidebar.content")!.render({ sessionID: "s1" })])
+          insert(scrollBox, content)
+          sidebar = scrollBox as unknown as ScrollBoxRenderable
+          return scrollBox as unknown as JSX.Element
+        },
+      }))
       return container as unknown as JSX.Element
     },
     { width: 34, height: 18 },
@@ -157,6 +180,8 @@ async function createHarness(options: {
   return {
     ...view,
     footer,
+    sidebar: () => sidebar!,
+    setSidebarOpen,
     store,
     commands,
     dispatch,
@@ -312,4 +337,39 @@ test("/limits expands limits, opens hidden sidebar, and refreshes all providers"
   await openCmd!.run()
   expect(open.store.collapsed).toBe(false)
   expect(open.dispatch).not.toHaveBeenCalled()
+})
+
+test("/limits scrolls an open sidebar to the limits section", async () => {
+  const harness = await createHarness({ contentAbove: 40 })
+  expect(harness.captureCharFrame()).not.toContain("Token Limits")
+
+  await harness.commands.find(cmd => cmd.slash?.name === "limits")!.run()
+  await harness.flush()
+
+  expect(harness.captureCharFrame()).toContain("Token Limits")
+  expect(harness.captureCharFrame()).toContain("OpenAI")
+})
+
+test("/limits scrolls to the limits section after opening a hidden sidebar", async () => {
+  const harness = await createHarness({
+    contentAbove: 40,
+    sidebarOpen: false,
+    initial: { collapsed: true, providers: {} },
+  })
+
+  await harness.commands.find(cmd => cmd.slash?.name === "limits")!.run()
+  await harness.flush()
+
+  expect(harness.captureCharFrame()).toContain("Token Limits")
+  expect(harness.captureCharFrame()).toContain("OpenAI")
+})
+
+test("opening the sidebar without /limits keeps its scroll position", async () => {
+  const harness = await createHarness({ contentAbove: 40, sidebarOpen: false })
+
+  harness.setSidebarOpen(true)
+  await harness.flush()
+
+  expect(harness.sidebar().scrollTop).toBe(0)
+  expect(harness.captureCharFrame()).not.toContain("Token Limits")
 })
