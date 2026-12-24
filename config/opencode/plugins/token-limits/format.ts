@@ -50,10 +50,12 @@ export function lowestRemainingPercent(buckets: readonly LimitBucket[]): number 
   return lowest
 }
 
-export function formatFooterWarning(buckets: readonly LimitBucket[]): string | undefined {
+export function formatFooterWarning(buckets: readonly LimitBucket[], now = Date.now()): string | undefined {
   const lowest = lowestRemainingPercent(buckets)
   if (lowest === undefined || lowest > ERROR_THRESHOLD) return undefined
-  return `l:${lowest}%`
+  const bucket = buckets.find(bucket => bucket.remainingPercent === lowest)
+  const reset = formatReset(bucket?.resetAt, now)
+  return reset === "—" ? `l:${lowest}%` : `l:${lowest}% (${reset})`
 }
 
 export function formatShortError(error: string): string {

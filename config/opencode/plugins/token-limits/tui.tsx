@@ -128,7 +128,9 @@ export function createTokenLimitsPlugin(options: TokenLimitsPluginOptions = {}) 
 
       const stopFooter = context.ui.slot({
         append: "prompt.footer.status",
-        render: () => <TokenLimitsFooterWarning context={context} state={state} onOpen={() => void openLimits()} />,
+        render: () => (
+          <TokenLimitsFooterWarning context={context} state={state} now={options.now} onOpen={() => void openLimits()} />
+        ),
       })
 
       context.keymap.layer(() => ({

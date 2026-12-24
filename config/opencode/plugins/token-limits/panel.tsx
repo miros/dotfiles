@@ -226,6 +226,7 @@ function ProviderBlock(props: {
 }
 
 export function TokenLimitsFooterWarning(props: {
+  readonly now?: () => number
   readonly context: Plugin.Context
   readonly state: LimitsStoreState
   readonly onOpen: () => void
@@ -233,12 +234,20 @@ export function TokenLimitsFooterWarning(props: {
   const [hovered, setHovered] = createSignal(false)
   let pressed = false
 
+  const [minute, setMinute] = createSignal(0)
   const warningText = createMemo(() => {
     const provider = providerForModelProviderID(props.context.ui.model.current()?.providerID)
     if (!provider) return undefined
     const snapshot = props.state.providers[provider]
     if (!snapshot || snapshot.unavailable) return undefined
-    return formatFooterWarning(snapshot.buckets)
+    minute()
+    return formatFooterWarning(snapshot.buckets, props.now?.())
+  })
+
+  createEffect(() => {
+    if (!warningText()) return
+    const timer = setInterval(() => setMinute(value => value + 1), 60_000)
+    onCleanup(() => clearInterval(timer))
   })
 
   const errorColor = () => props.context.theme.text.feedback?.error?.base ?? props.context.theme.text.base

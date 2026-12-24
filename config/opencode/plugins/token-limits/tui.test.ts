@@ -244,6 +244,25 @@ test("aligns bars and percentages across 0%, partial, and 100% rows", async () =
   expect(fullRow.indexOf("%")).toBe(partialRow.indexOf("%"))
 })
 
+test("shows the reset countdown for the lowest limit with the sidebar hidden", async () => {
+  const harness = await createHarness({
+    sidebarOpen: false,
+    modelProviderID: "openai",
+    fetchers: {
+      claude: async () => ({ buckets: [] }),
+      antigravity: async () => ({ buckets: [] }),
+      openai: async () => ({
+        buckets: [
+          { id: "primary", label: "5h", remainingPercent: 8, resetAt: "2026-12-22T17:30:00Z" },
+          { id: "secondary", label: "7d", remainingPercent: 0, resetAt: "2026-12-22T19:15:00Z" },
+        ],
+      }),
+    },
+  })
+
+  expect(harness.footer.captureCharFrame().trim()).toBe("l:0% (2h 15m)")
+})
+
 test("shows footer warning only when current model provider is in red zone", async () => {
   const harness = await createHarness({
     modelProviderID: "anthropic",
@@ -269,7 +288,7 @@ test("shows footer warning only when current model provider is in red zone", asy
     },
   })
 
-  expect(harness.footer.captureCharFrame()).toContain("l:8%")
+  expect(harness.footer.captureCharFrame().trim()).toBe("l:8%")
 
   harness.setModelProviderID("openai")
   await harness.footer.flush()
