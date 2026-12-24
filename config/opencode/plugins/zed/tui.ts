@@ -42,7 +42,7 @@ export default Plugin.define({
           id: "local.zed.open",
           title: "Open in Zed",
           group: "Zed",
-          bind: "<leader>z",
+          bind: "<leader>z,alt+z",
           palette: true,
           slash: { name: "zed" },
           run: open,

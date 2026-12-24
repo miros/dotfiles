@@ -72,7 +72,7 @@ function createHarness(text?: string) {
 
 test("opens the file from a line reference after the leader clears the selection", async () => {
   const view = createHarness("`some file.ts:42:7`")
-  expect(view.command.bind).toBe("<leader>o")
+  expect(view.command.bind).toBe("<leader>o,alt+o")
   view.pressLeader()
   expect(view.execFile).not.toHaveBeenCalled()
   await view.pressO()

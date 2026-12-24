@@ -42,7 +42,7 @@ export default Plugin.define({
         {
           id: "local.open-default.open",
           title,
-          bind: "<leader>o",
+          bind: "<leader>o,alt+o",
           palette: true,
           run: open,
         },
