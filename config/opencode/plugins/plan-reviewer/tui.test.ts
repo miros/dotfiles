@@ -105,7 +105,9 @@ async function createHarness(initialValue = "") {
       pending = [{ key: "ctrl+x" }]
       return
     }
-    const opens = pending.length > 0 && event.name === "p" && command.bind === "<leader>p"
+    const key = [event.ctrl && "ctrl", event.shift && "shift", event.meta && "alt", event.name].filter(Boolean).join("+")
+    const shortcut = pending.length ? `<leader>${key}` : key
+    const opens = typeof command.bind === "string" && command.bind.split(",").includes(shortcut)
     pending = []
     const enabled = typeof command.enabled === "function" ? command.enabled() : command.enabled !== false
     if (opens && enabled && layer.mode === mode) {
@@ -354,6 +356,14 @@ test("quotes every selected line", async () => {
   await view.open()
   await view.comment("Keep both steps")
   expect(view.draft()).toBe("> First step\n> \n>   Next step\n\nKeep both steps")
+})
+
+test("Alt+P opens a comment on the selected transcript text", async () => {
+  const view = await createHarness()
+  await view.select()
+  view.mockInput.pressKey("p", { meta: true })
+  await view.comment("Keep this")
+  expect(view.draft()).toBe("> Original plan\n\nKeep this")
 })
 
 test("preserves selection across the leader shortcut", async () => {

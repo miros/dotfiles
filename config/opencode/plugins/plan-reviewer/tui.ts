@@ -41,7 +41,7 @@ export default Plugin.define({
         id: "local.plan-reviewer.comment",
         title: "Comment on selected text",
         group: "Plan reviewer",
-        bind: "<leader>p",
+        bind: "<leader>p,alt+p",
         enabled: () => context.ui.router.current().type === "session",
         async run(_input, event) {
           if (!active || showing || context.keymap.mode.current() !== "base") return
