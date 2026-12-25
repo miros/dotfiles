@@ -9,6 +9,7 @@
   },
   "keybinds": {
     "agent.cycle": false,
+    "diff.open": "<leader>d",
     "model.cycle_favorite": "ctrl+m",
     "session.new": "<leader>n,alt+n",
     "session.tab.close": "alt+w"
